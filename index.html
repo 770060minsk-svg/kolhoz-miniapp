@@ -169,6 +169,24 @@
   .empty { text-align: center; color: var(--muted); padding: 28px 8px; }
   .empty .big { font-size: 44px; }
   .hidden { display: none !important; }
+  .money { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: rgba(127,209,176,.14); color: var(--get); border: 1px solid rgba(127,209,176,.35); }
+  .money.none { background: transparent; color: var(--muted); border: 1px dashed var(--line); font-weight: 600; }
+  input.num { width: 100%; background: rgba(0,0,0,.25); color: var(--ivory); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; outline: none; min-height: 46px; }
+  input.num:focus { border-color: var(--gold); }
+  .fund-total { text-align: center; padding: 18px 12px; }
+  .fund-total .big { font-size: 40px; font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; color: var(--gold); }
+  .fp { display: flex; align-items: center; gap: 10px; padding: 10px; border-bottom: 1px solid var(--line); }
+  .fp:last-child { border-bottom: 0; }
+  .fp .who { flex: 1; min-width: 0; }
+  .fp .who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fp .who small { color: var(--muted); font-size: 12px; }
+  .fp .sum { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .fp button { padding: 7px 10px; font-size: 13px; }
+  .fp.unpaid .sum { color: var(--red); }
+  .log { font-size: 13px; color: var(--ivory-dim); padding: 7px 10px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; }
+  .log:last-child { border-bottom: 0; }
+  .log .st { color: var(--muted); min-width: 76px; }
+  .log .am { margin-left: auto; font-weight: 700; color: var(--ivory); font-variant-numeric: tabular-nums; }
   .undo { position: fixed; left: 12px; right: 12px; bottom: calc(84px + var(--safe-b)); max-width: 536px; margin: 0 auto; z-index: 21;
     display: none; align-items: center; gap: 10px; background: var(--ivory); color: #1b1b1b; border-radius: 14px; padding: 8px 8px 8px 14px;
     font-weight: 600; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
@@ -190,9 +208,10 @@
 
     <div class="card">
       <input type="text" id="newName" placeholder="Имя игрока" autocomplete="off" enterkeyhint="done">
-      <div class="row" style="margin-top:10px; justify-content: space-between">
-        <div class="groups" id="newGroup"></div>
-        <button class="primary" id="addBtn">Добавить</button>
+      <div class="groups" id="newGroup" style="margin-top:10px; justify-content: space-between"></div>
+      <div class="row" style="margin-top:10px">
+        <div class="grow"><div class="lbl">Входной платёж, <span class="curL"></span></div><input class="num" type="number" inputmode="numeric" min="0" step="1" id="newPay" placeholder="0 — не внёс"></div>
+        <button class="primary" id="addBtn" style="align-self:flex-end; min-height:46px">Добавить</button>
       </div>
     </div>
 
@@ -278,6 +297,30 @@
     </div>
   </section>
 
+  <!-- ═══════════ ФОНД ═══════════ -->
+  <section id="tab-fund" class="hidden">
+    <h1>Фонд</h1>
+    <p class="sub" id="fundSub"></p>
+    <div class="card fund-total"><div class="big" id="fundTotal">0</div><div class="hint" id="fundCounts" style="margin:4px 0 0"></div></div>
+
+    <h2>Кто сколько внёс</h2>
+    <div class="card" style="padding:0" id="fundList"></div>
+
+    <h2>Суммы по умолчанию</h2>
+    <div class="card">
+      <div class="row">
+        <div class="grow"><div class="lbl">Входной платёж</div><input class="num" type="number" inputmode="numeric" min="0" id="feeIn"></div>
+        <div class="grow"><div class="lbl">Докупка</div><input class="num" type="number" inputmode="numeric" min="0" id="rebuyIn"></div>
+      </div>
+      <div class="lbl" style="margin-top:12px">Валюта</div>
+      <div class="chips" id="curChips"></div>
+    </div>
+
+    <h2>Журнал платежей</h2>
+    <div class="card" style="padding:0" id="fundLog"></div>
+    <button class="primary wide" id="shareFundBtn" style="margin-top:14px">📤 Фонд в чат</button>
+  </section>
+
   <!-- ═══════════ ИТОГИ ═══════════ -->
   <section id="tab-results" class="hidden">
     <h1>Итоги турнира</h1>
@@ -309,6 +352,7 @@
   <button data-tab="players" class="on"><span class="i">👥</span>Игроки</button>
   <button data-tab="game"><span class="i">🎱</span>Партия</button>
   <button data-tab="timer" id="navTimer"><span class="i">⏱</span><span>Таймер</span><span class="dot"></span></button>
+  <button data-tab="fund"><span class="i">💰</span>Фонд</button>
   <button data-tab="results"><span class="i">🏆</span>Итоги</button>
 </div></nav>
 
@@ -341,6 +385,8 @@ const defaults = () => ({
   timer: null,         // {endsAt, pausedLeft, total, done, warned:[]}
   tour: null,          // {players:[id], out:[{id, place, game, table, index}], done, date, location}
   meta: { date: today(), location: "" },  // дата и место следующего/текущего турнира
+  fund: { fee: 0, rebuy: 0, cur: "₽" },   // суммы по умолчанию и валюта
+  pays: [],            // платежи текущего турнира: {id, pid, amount, kind:"entry"|"rebuy", stage, ts}
   archive: [],         // завершённые турниры: {id, date, location, games, finishedAt, places:[{name, group, place}]}
 });
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
@@ -453,7 +499,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => { haptic(
 function showTab(t) {
   tab = t;
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
-  ["players", "game", "timer", "results"].forEach(x => document.getElementById("tab-" + x).classList.toggle("hidden", x !== t));
+  ["players", "game", "timer", "fund", "results"].forEach(x => document.getElementById("tab-" + x).classList.toggle("hidden", x !== t));
   renderAll(); window.scrollTo(0, 0);
 }
 
@@ -476,15 +522,24 @@ document.getElementById("addBtn").onclick = () => {
   const inp = document.getElementById("newName");
   if (!inp.value.trim()) { inp.focus(); return; }
   if (!newGroup) { toast("Выберите группу"); haptic("warning"); return; }
-  addPlayer(inp.value, newGroup); save(); haptic("success");
+  addPlayer(inp.value, newGroup);
+  const p = S.roster.find(x => x.name.toLowerCase() === inp.value.trim().toLowerCase());
+  const amt = Math.round(+document.getElementById("newPay").value || 0);
+  if (p && amt > 0) addPay(p.id, amt, paidOf(p.id).entry ? "rebuy" : "entry");
+  save(); haptic("success");
+  const np = document.getElementById("newPay"); delete np.dataset.touched; np.value = S.fund.fee || "";
   inp.value = ""; inp.focus(); renderPlayers();
 };
+document.getElementById("newPay").addEventListener("input", e => e.target.dataset.touched = "1");
 document.getElementById("newName").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("addBtn").click(); });
 document.getElementById("allOn").onclick = () => { S.roster.forEach(p => p.on = true); save(); renderPlayers(); };
 document.getElementById("allOff").onclick = () => { S.roster.forEach(p => p.on = false); save(); renderPlayers(); };
 
 function renderPlayers() {
   renderNewGroup();
+  document.querySelectorAll(".curL").forEach(e => e.textContent = S.fund.cur);
+  const np = document.getElementById("newPay");
+  if (document.activeElement !== np && !np.dataset.touched) np.value = S.fund.fee || "";
   const list = document.getElementById("plist");
   const sorted = S.roster.slice().sort((a, b) => (b.on - a.on) || ((a.group || 9) - (b.group || 9)) || a.name.localeCompare(b.name, "ru"));
   const n = active().length, noGroup = active().filter(p => !p.group).length;
@@ -496,6 +551,7 @@ function renderPlayers() {
     <div class="p ${p.on ? "" : "out"}" data-id="${p.id}">
       <button class="check ${p.on ? "on" : ""}" data-act="on">${p.on ? "✓" : ""}</button>
       <span class="name">${esc(p.name)}</span>
+      ${p.on ? (() => { const t = paidOf(p.id).total; return `<button class="money ${t ? "" : "none"}" data-act="pay">${t ? money(t) : "взнос"}</button>`; })() : ""}
       <button class="ball sm" data-g="${p.group || ""}" data-act="grp">${p.group || "?"}</button>
       <button class="x" data-act="del">×</button>
     </div>`).join("");
@@ -503,6 +559,7 @@ function renderPlayers() {
     const p = byId(b.closest(".p").dataset.id);
     if (b.dataset.act === "on") { p.on = !p.on; haptic("tap"); save(); renderPlayers(); }
     if (b.dataset.act === "grp") openGroupSheet(p);
+    if (b.dataset.act === "pay") openPaySheet(p.id);
     if (b.dataset.act === "del") confirmBox(`Удалить ${p.name} из списка?`, () => { S.roster = S.roster.filter(x => x !== p); save(); renderPlayers(); });
   });
 }
@@ -657,6 +714,106 @@ function share(text) {
   }
 }
 
+/* ───────────── фонд ───────────── */
+function money(n) { return (Math.round(n) || 0).toLocaleString("ru-RU") + " " + S.fund.cur; }
+function stageNow() {
+  if (!S.tour || !S.gameNo) return "до старта";
+  if (S.tour.done) return "после турнира";
+  return (S.timer && !S.timer.done ? "партия " : "после партии ") + S.gameNo;
+}
+function paidOf(pid) {
+  const ps = S.pays.filter(x => x.pid === pid);
+  return { list: ps, total: ps.reduce((a, x) => a + x.amount, 0), entry: ps.some(x => x.kind === "entry"), rebuys: ps.filter(x => x.kind === "rebuy").length };
+}
+function fundPlayers() {  // участники: зафиксированный состав турнира, а до старта — отмеченные галочкой
+  const ids = S.tour ? S.tour.players.slice() : active().map(p => p.id);
+  for (const x of S.pays) if (!ids.includes(x.pid) && byId(x.pid)) ids.push(x.pid);  // заплатившие, но снятые с турнира
+  return ids;
+}
+function addPay(pid, amount, kind) {
+  const x = { id: uid(), pid, amount: Math.round(amount), kind, stage: stageNow(), ts: Date.now() };
+  S.pays.push(x);
+  if (S.tour && S.tour.done) syncArchive();
+  return x;
+}
+function removePay(id) { S.pays = S.pays.filter(x => x.id !== id); if (S.tour && S.tour.done) syncArchive(); }
+function fundSummary() {
+  const by = fundPlayers().map(pid => { const o = paidOf(pid); return { name: nameOf(pid), amount: o.total, entry: o.entry, rebuys: o.rebuys }; }).filter(r => r.amount);
+  return { cur: S.fund.cur, total: S.pays.reduce((a, x) => a + x.amount, 0), byPlayer: by.sort((a, b) => b.amount - a.amount) };
+}
+function quickRebuy(pid) {
+  const amt = S.fund.rebuy || S.fund.fee;
+  if (!amt) { openPaySheet(pid); return; }
+  const x = addPay(pid, amt, "rebuy"); haptic("success"); save(); renderAll();
+  undoBar(`${nameOf(pid)}: докупка ${money(amt)}`, () => { removePay(x.id); save(); renderAll(); });
+}
+function openPaySheet(pid) {
+  const o = paidOf(pid), kind0 = o.entry ? "rebuy" : "entry";
+  const def = kind0 === "entry" ? S.fund.fee : (S.fund.rebuy || S.fund.fee);
+  sheet(`<h3>${esc(nameOf(pid))}</h3><p class="sub">Внесено: <b>${money(o.total)}</b>${o.rebuys ? ` · докупок: ${o.rebuys}` : ""} · этап сейчас: ${esc(stageNow())}</p>
+    ${o.list.length ? `<div class="card" style="padding:0; margin:10px 0">${o.list.map(x => `<div class="log"><span class="st">${esc(x.stage)}</span><span>${x.kind === "entry" ? "взнос" : "докупка"}</span><span class="am">${money(x.amount)}</span><button class="x" data-del="${x.id}" style="padding:0 4px">×</button></div>`).join("")}</div>` : ""}
+    <div class="chips" style="margin:12px 0 8px" id="kindChips">
+      <button class="chip ${kind0 === "entry" ? "on" : ""}" data-k="entry">Входной платёж</button>
+      <button class="chip ${kind0 === "rebuy" ? "on" : ""}" data-k="rebuy">Докупка</button>
+    </div>
+    <div class="row"><input class="num grow" type="number" inputmode="numeric" min="0" id="payAmt" value="${def || ""}" placeholder="Сумма, ${esc(S.fund.cur)}">
+    <button class="primary" id="payOk" style="min-height:46px">Внести</button></div>`, el => {
+    let kind = kind0;
+    el.querySelectorAll("#kindChips .chip").forEach(c => c.onclick = () => {
+      kind = c.dataset.k; el.querySelectorAll("#kindChips .chip").forEach(x => x.classList.toggle("on", x === c));
+      const v = kind === "entry" ? S.fund.fee : (S.fund.rebuy || S.fund.fee); if (v) el.querySelector("#payAmt").value = v;
+    });
+    el.querySelector("#payOk").onclick = () => {
+      const v = Math.round(+el.querySelector("#payAmt").value || 0);
+      if (v <= 0) { toast("Введите сумму"); return; }
+      addPay(pid, v, kind); haptic("success"); save(); closeSheet(); renderAll(); toast(`${nameOf(pid)}: +${money(v)}`);
+    };
+    el.querySelectorAll("[data-del]").forEach(b => b.onclick = () => confirmBox("Удалить этот платёж?", () => { removePay(b.dataset.del); save(); closeSheet(); renderAll(); }));
+  });
+}
+const CURS = ["₽", "฿", "$", "€"];
+document.getElementById("feeIn").addEventListener("input", e => { S.fund.fee = Math.max(0, Math.round(+e.target.value || 0)); save(); });
+document.getElementById("rebuyIn").addEventListener("input", e => { S.fund.rebuy = Math.max(0, Math.round(+e.target.value || 0)); save(); });
+function fundText() {
+  const f = fundSummary(), m = curMeta();
+  let t = `💰 Колхоз — фонд турнира\n${fmtDate(m.date || today())}${m.location ? " · " + m.location : ""}\nИтого: ${money(f.total)}\n\n`;
+  for (const r of f.byPlayer) t += `${r.name}: ${money(r.amount)}${r.rebuys ? ` (докупок: ${r.rebuys})` : ""}\n`;
+  const unpaid = fundPlayers().filter(pid => !paidOf(pid).total).map(nameOf);
+  if (unpaid.length) t += `\nНе внесли: ${unpaid.join(", ")}`;
+  return t.trim();
+}
+document.getElementById("shareFundBtn").onclick = () => share(fundText());
+function renderFund() {
+  const fee = document.getElementById("feeIn"), rb = document.getElementById("rebuyIn");
+  if (document.activeElement !== fee) fee.value = S.fund.fee || "";
+  if (document.activeElement !== rb) rb.value = S.fund.rebuy || "";
+  document.getElementById("curChips").innerHTML = CURS.map(c => `<button class="chip ${S.fund.cur === c ? "on" : ""}" data-c="${c}">${c}</button>`).join("");
+  document.querySelectorAll("#curChips .chip").forEach(c => c.onclick = () => { S.fund.cur = c.dataset.c; if (S.tour && S.tour.done) syncArchive(); save(); renderFund(); });
+  const m = curMeta();
+  document.getElementById("fundSub").textContent = `${fmtDate(m.date || today())}${m.location ? " · " + m.location : ""} · этап: ${stageNow()}`;
+  const f = fundSummary(), ids = fundPlayers();
+  const nEntry = S.pays.filter(x => x.kind === "entry").length, nRe = S.pays.filter(x => x.kind === "rebuy").length;
+  document.getElementById("fundTotal").textContent = money(f.total);
+  document.getElementById("fundCounts").textContent = `входных платежей: ${nEntry} · докупок: ${nRe} · не внесли: ${ids.filter(pid => !paidOf(pid).total).length}`;
+  const out = S.tour ? new Set(S.tour.out.map(o => o.id)) : new Set();
+  const rows = ids.map(pid => ({ pid, o: paidOf(pid) })).sort((a, b) => (a.o.total > 0) - (b.o.total > 0) || b.o.total - a.o.total || nameOf(a.pid).localeCompare(nameOf(b.pid), "ru"));
+  document.getElementById("fundList").innerHTML = rows.length ? rows.map(({ pid, o }) => `
+    <div class="fp ${o.total ? "" : "unpaid"}" data-pid="${pid}">
+      <div class="who"><b>${esc(nameOf(pid))}${out.has(pid) ? ` <small>· выбыл</small>` : ""}</b>
+        <small>${o.total ? (o.entry ? "взнос" : "без взноса") + (o.rebuys ? ` · докупок: ${o.rebuys}` : "") : "не внёс"}</small></div>
+      <span class="sum">${money(o.total)}</span>
+      ${o.entry ? `<button class="ghost" data-act="re">+ докупка</button>` : `<button class="primary" data-act="pay">Взнос</button>`}
+    </div>`).join("") : `<div class="hint" style="padding:12px">Отметьте игроков на вкладке «Игроки».</div>`;
+  document.querySelectorAll("#fundList .fp").forEach(r => {
+    r.querySelector(".who").onclick = () => openPaySheet(r.dataset.pid);
+    const b = r.querySelector("button");
+    b.onclick = () => b.dataset.act === "re" ? quickRebuy(r.dataset.pid) : openPaySheet(r.dataset.pid);
+  });
+  document.getElementById("fundLog").innerHTML = S.pays.length ? S.pays.slice().reverse().map(x => `
+    <div class="log"><span class="st">${esc(x.stage)}</span><span>${esc(nameOf(x.pid))} · ${x.kind === "entry" ? "взнос" : "докупка"}</span><span class="am">${money(x.amount)}</span></div>`).join("")
+    : `<div class="hint" style="padding:12px">Платежей пока нет.</div>`;
+}
+
 /* ───────────── выбывание и места ───────────── */
 function askOut(id) {
   const n = aliveIds().length;
@@ -762,24 +919,26 @@ document.getElementById("endTourBtn").onclick = () => {
 };
 document.getElementById("newTourBtn").onclick = () => confirmBox("Начать новый турнир? Итоги этого уже сохранены в истории.", () => {
   S.meta = { date: today(), location: S.tour.location || S.meta.location || "" };
-  S.tour = null; S.seating = []; S.timer = null; S.gameNo = 0; save(); showTab("game");
+  S.tour = null; S.seating = []; S.timer = null; S.gameNo = 0; S.pays = []; save(); showTab("game");
 });
 function archiveEntry() {
   const T = S.tour;
   return {
     id: T.archiveId, date: T.date || today(), location: T.location || "", games: S.gameNo, finishedAt: Date.now(),
     places: T.out.slice().sort((a, b) => a.place - b.place).map(o => ({ name: nameOf(o.id), group: groupOf(o.id), place: o.place })),
+    fund: fundSummary(),
   };
 }
 function syncArchive() {  // правка даты/места уже завершённого турнира
   const a = S.archive.find(x => x.id === S.tour.archiveId);
-  if (a) { a.date = S.tour.date; a.location = S.tour.location; sortArchive(); }
+  if (a) { a.date = S.tour.date; a.location = S.tour.location; a.fund = fundSummary(); sortArchive(); }
 }
 function placesSorted() { return S.tour.out.slice().sort((a, b) => a.place - b.place); }
 const MEDAL = { 1: "🥇", 2: "🥈", 3: "🥉" };
 function archText(a) {
   let t = `🏆 Колхоз — итоги турнира\n${fmtDate(a.date)}${a.location ? " · " + a.location : ""}\n${a.places.length} игроков, партий: ${a.games}\n\n`;
   for (const o of a.places) t += `${MEDAL[o.place] || o.place + "."} ${o.name}\n`;
+  if (a.fund && a.fund.total) t += `\nФонд: ${(a.fund.total).toLocaleString("ru-RU")} ${a.fund.cur}`;
   return t.trim();
 }
 function resultsText() { const a = S.archive.find(x => x.id === S.tour.archiveId); return archText(a || archiveEntry()); }
@@ -791,7 +950,7 @@ function renderArchive() {
   list.innerHTML = S.archive.length ? S.archive.map(a => {
     const w = a.places.find(p => p.place === 1);
     return `<button class="arch" data-id="${a.id}">
-      <div><div class="d">${esc(fmtDate(a.date))}</div><div class="m">${esc(a.location || "место не указано")} · ${a.places.length} игр.</div></div>
+      <div><div class="d">${esc(fmtDate(a.date))}</div><div class="m">${esc(a.location || "место не указано")} · ${a.places.length} игр.${a.fund && a.fund.total ? ` · фонд ${a.fund.total.toLocaleString("ru-RU")} ${esc(a.fund.cur)}` : ""}</div></div>
       <div class="w">🥇 ${esc(w ? w.name : "—")}</div></button>`;
   }).join("") : `<div class="hint">Завершённые турниры будут сохраняться здесь — с датой, местом и всеми местами.</div>`;
   list.querySelectorAll(".arch").forEach(b => b.onclick = () => openArchive(b.dataset.id));
@@ -813,6 +972,8 @@ function openArchive(id) {
   const a = S.archive.find(x => x.id === id); if (!a) return;
   sheet(`<h3>${esc(fmtDate(a.date))}</h3><p class="sub">${esc(a.location || "место не указано")} · ${a.places.length} игроков · партий: ${a.games}</p>
     <div class="card places" style="margin:10px 0">${a.places.map(o => `<div class="pl"><span class="pn">${MEDAL[o.place] || o.place}</span><span class="name">${esc(o.name)}</span>${o.group ? `<span class="ball sm" data-g="${o.group}">${o.group}</span>` : ""}</div>`).join("")}</div>
+    ${a.fund && a.fund.total ? `<div class="lbl">Фонд: ${a.fund.total.toLocaleString("ru-RU")} ${esc(a.fund.cur)}</div>
+      <div class="card" style="padding:0; margin:4px 0 10px">${a.fund.byPlayer.map(r => `<div class="log"><span>${esc(r.name)}${r.rebuys ? ` · докупок: ${r.rebuys}` : ""}</span><span class="am">${r.amount.toLocaleString("ru-RU")} ${esc(a.fund.cur)}</span></div>`).join("")}</div>` : ""}
     <div class="row"><div style="flex:0 0 44%"><div class="lbl">Дата</div><input type="date" id="aDate" value="${esc(a.date)}"></div>
     <div class="grow"><div class="lbl">Место</div><input type="text" id="aLoc" list="locList" value="${esc(a.location || "")}"></div></div>
     <div class="btns" style="margin-top:10px"><button class="primary" id="aShare">📤 В чат</button><button class="ghost" id="aSave">Сохранить</button></div>
@@ -838,9 +999,11 @@ function renderResults() {
   if (!T) return;
   const done = T.done, alive = aliveIds();
   const where = `${fmtDate(T.date || today())}${T.location ? " · " + T.location : ""}`;
+  const ft = S.pays.reduce((a, x) => a + x.amount, 0);
+  const where2 = where + (ft ? ` · фонд ${money(ft)}` : "");
   document.getElementById("resSub").textContent = done
-    ? `${where} · завершён · ${T.players.length} игроков · партий: ${S.gameNo}`
-    : `${where} · идёт турнир · в игре ${alive.length} из ${T.players.length}`;
+    ? `${where2} · завершён · ${T.players.length} игроков · партий: ${S.gameNo}`
+    : `${where2} · идёт турнир · в игре ${alive.length} из ${T.players.length}`;
   const by = (pl) => (T.out.find(o => o.place === pl) || {}).id;
   document.getElementById("podium").innerHTML = done ? `<div class="podium">${[2, 1, 3].map(pl => by(pl) ? `
     <div class="pod p${pl}"><div class="medal">${MEDAL[pl]}</div><div class="who">${esc(nameOf(by(pl)))}</div><div class="step">${pl}</div></div>` : "<div></div>").join("")}</div>` : "";
@@ -958,7 +1121,7 @@ function confirmBox(text, ok) {
 let toastT;
 function toast(t) { if (document.getElementById("undo").classList.contains("show")) return; const el = document.getElementById("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200); }
 
-function renderAll() { if (tab === "players") renderPlayers(); if (tab === "game") renderGame(); if (tab === "timer") renderTimer(); if (tab === "results") renderResults(); }
+function renderAll() { if (tab === "fund") renderFund(); if (tab === "players") renderPlayers(); if (tab === "game") renderGame(); if (tab === "timer") renderTimer(); if (tab === "results") renderResults(); }
 loadCloud();
 if (S.timer && !S.timer.done) showTab("timer"); else showTab(S.roster.length ? "game" : "players");
 </script>
