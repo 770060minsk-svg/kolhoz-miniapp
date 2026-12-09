@@ -90,6 +90,7 @@
   .p { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.16); border: 1px solid transparent; }
   .p.out { opacity: .45; }
   .p .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; margin-left: 4px; }
   .check { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--muted); display: grid; place-items: center; flex: none; padding: 0; background: transparent; }
   .check.on { background: var(--gold); border-color: var(--gold); color: #2a1e05; }
   .x { background: transparent; color: var(--muted); padding: 4px 8px; font-size: 18px; }
@@ -274,6 +275,7 @@
     </div>
 
     <h2 id="countH">Состав</h2>
+    <p class="sub hidden" id="lateHint">Турнир уже идёт. Добавьте нового игрока выше (или поставьте галочку тому, кто есть в списке) — он войдёт в турнир, и пройдёт жеребьёвка за всеми столами. Удобнее всего — между партиями.</p>
     <div class="plist" id="plist"></div>
     <div class="row" style="margin-top:10px">
       <button class="ghost grow" id="allOn">Все играют</button>
@@ -442,7 +444,7 @@ const defaults = () => ({
 });
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function fmtDate(iso) { try { return new Date(iso + "T00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } }
-const APP_V = "2026.12.09-6";
+const APP_V = "2026.12.09-7";
 // Telegram и GitHub Pages кэшируют страницу: проверяем свежую версию и перезагружаемся, если она новее
 (function checkUpdate() {
   if (location.protocol === "file:") return;
@@ -601,21 +603,46 @@ function renderNewGroup() { groupBalls(document.getElementById("newGroup"), newG
 function addPlayer(name, group) {
   name = name.trim(); if (!name) return false;
   const ex = S.roster.find(p => p.name.toLowerCase() === name.toLowerCase());
-  if (ex) { ex.on = true; if (hasG(group)) ex.group = group; return true; }
-  S.roster.push({ id: uid(), name, group: hasG(group) ? group : null, on: true });
-  return true;
+  if (ex) { ex.on = true; if (hasG(group)) ex.group = group; return ex; }
+  const p = { id: uid(), name, group: hasG(group) ? group : null, on: true };
+  S.roster.push(p);
+  return p;
+}
+const inTour = (id) => !!(tourOn() && S.tour.players.includes(id));
+// Добавить игроков посреди турнира: входят в турнир, и сразу жеребьёвка за всеми столами
+function joinTour(ids) {
+  ids = ids.filter(id => !S.tour.players.includes(id));
+  if (!ids.length) return;
+  const snap = { players: S.tour.players.slice(), seating: S.seating.map(o => o.slice()), frac: (S.drawFrac || []).slice(), tables: S.tables, late: Object.assign({}, S.tour.late) };
+  const wasMax = S.tables >= maxTables();
+  S.tour.players.push(...ids);
+  S.tour.late = S.tour.late || {}; ids.forEach(id => S.tour.late[id] = S.gameNo);
+  if (wasMax) S.tables = maxTables(); else S.tables = Math.min(S.tables, maxTables());
+  const alive = aliveIds(), noG = alive.filter(id => !hasG(groupOf(id)));
+  let msg = `${ids.map(nameOf).join(", ")} в турнире. `;
+  if (noG.length) { S.seating = []; msg += `Укажите группу: ${noG.map(nameOf).join(", ")}`; }
+  else { S.seating = draw(alive, S.tables); S.drawFrac = S.seating.map(() => liveFrac()); msg += S.seating.length > 1 ? "Жеребьёвка за всеми столами" : "Новая жеребьёвка"; }
+  haptic("success"); save(); renderAll();
+  undoBar(msg, () => {
+    S.tour.players = snap.players; S.seating = snap.seating; S.drawFrac = snap.frac; S.tables = snap.tables; S.tour.late = snap.late;
+    toast("Добавление отменено"); save(); renderAll();
+  });
+}
+function askJoin(ids, done) {
+  const running = S.timer && !S.timer.done;
+  confirmBox(`Добавить в турнир: ${ids.map(nameOf).join(", ")}? Сразу пройдёт жеребьёвка за всеми столами` + (running ? " — прямо посреди партии, фора пересчитается поминутно." : "."), () => { joinTour(ids); if (done) done(); });
 }
 document.getElementById("addBtn").onclick = () => {
   const inp = document.getElementById("newName");
   if (!inp.value.trim()) { inp.focus(); return; }
   if (!hasG(newGroup)) { toast("Выберите группу"); haptic("warning"); return; }
-  addPlayer(inp.value, newGroup);
-  const p = S.roster.find(x => x.name.toLowerCase() === inp.value.trim().toLowerCase());
+  const p = addPlayer(inp.value, newGroup);
   const amt = Math.round(+document.getElementById("newPay").value || 0);
   if (p && amt > 0) addPay(p.id, amt, paidOf(p.id).entry ? "rebuy" : "entry");
   save(); haptic("success");
   const np = document.getElementById("newPay"); delete np.dataset.touched; np.value = S.fund.fee || "";
   inp.value = ""; inp.focus(); renderPlayers();
+  if (tourOn() && p && !S.tour.players.includes(p.id)) askJoin([p.id]);
 };
 document.getElementById("newPay").addEventListener("input", e => e.target.dataset.touched = "1");
 document.getElementById("newName").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("addBtn").click(); });
@@ -628,25 +655,34 @@ function renderPlayers() {
   const np = document.getElementById("newPay");
   if (document.activeElement !== np && !np.dataset.touched) np.value = S.fund.fee || "";
   const list = document.getElementById("plist");
-  const sorted = S.roster.slice().sort((a, b) => (b.on - a.on) || ((hasG(a.group) ? a.group : 9) - (hasG(b.group) ? b.group : 9)) || a.name.localeCompare(b.name, "ru"));
+  const T = tourOn(), out = outIds();
+  const isOn = (p) => T ? S.tour.players.includes(p.id) : p.on;
+  const sorted = S.roster.slice().sort((a, b) => (isOn(b) - isOn(a)) || ((hasG(a.group) ? a.group : 9) - (hasG(b.group) ? b.group : 9)) || a.name.localeCompare(b.name, "ru"));
   const n = active().length, noGroup = active().filter(p => !hasG(p.group)).length;
   document.getElementById("countH").textContent = tourOn()
     ? `Идёт турнир: в игре ${aliveIds().length} из ${S.tour.players.length}`
     : `Состав — играют ${n} из ${S.roster.length}` + (noGroup ? ` · без группы: ${noGroup}` : "");
+  document.getElementById("lateHint").classList.toggle("hidden", !T);
+  document.getElementById("allOn").classList.toggle("hidden", T);
+  document.getElementById("allOff").classList.toggle("hidden", T);
   if (!S.roster.length) { list.innerHTML = `<div class="empty"><div class="big">🎱</div>Добавьте игроков выше<br>или вставьте список целиком.</div>`; return; }
   list.innerHTML = sorted.map(p => `
-    <div class="p ${p.on ? "" : "out"}" data-id="${p.id}">
-      <button class="check ${p.on ? "on" : ""}" data-act="on">${p.on ? "✓" : ""}</button>
-      <span class="name">${esc(p.name)}</span>
-      ${p.on ? (() => { const t = paidOf(p.id).total; return `<button class="money ${t ? "" : "none"}" data-act="pay">${t ? money(t) : "взнос"}</button>`; })() : ""}
+    <div class="p ${isOn(p) ? "" : "out"}" data-id="${p.id}">
+      <button class="check ${isOn(p) ? "on" : ""}" data-act="on">${isOn(p) ? "✓" : ""}</button>
+      <span class="name">${esc(p.name)}${T && out.has(p.id) ? ` <span class="tag">выбыл</span>` : T && S.tour.late && p.id in S.tour.late ? ` <span class="tag">с ${S.tour.late[p.id] + 1}-й партии</span>` : ""}</span>
+      ${isOn(p) ? (() => { const t = paidOf(p.id).total; return `<button class="money ${t ? "" : "none"}" data-act="pay">${t ? money(t) : "взнос"}</button>`; })() : ""}
       <button class="ball sm" data-g="${hasG(p.group) ? p.group : ""}" data-act="grp">${gTxt(p.group)}</button>
       <button class="x" data-act="del">×</button>
     </div>`).join("");
   list.querySelectorAll("button").forEach(b => b.onclick = () => {
     const p = byId(b.closest(".p").dataset.id);
-    if (b.dataset.act === "on") { p.on = !p.on; haptic("tap"); save(); renderPlayers(); }
+    if (b.dataset.act === "on") {
+      if (T) { if (isOn(p)) toast(out.has(p.id) ? "Выбыл — вернуть можно во вкладке «Итоги»" : "Уже в турнире"); else askJoin([p.id]); return; }
+      p.on = !p.on; haptic("tap"); save(); renderPlayers();
+    }
     if (b.dataset.act === "grp") openGroupSheet(p);
     if (b.dataset.act === "pay") openPaySheet(p.id);
+    if (b.dataset.act === "del" && inTour(p.id)) { toast("Участник турнира — удалить нельзя"); haptic("error"); return; }
     if (b.dataset.act === "del") confirmBox(`Удалить ${p.name} из списка?`, () => { S.roster = S.roster.filter(x => x !== p); save(); renderPlayers(); });
   });
 }
@@ -664,13 +700,16 @@ document.getElementById("bulkBtn").onclick = () => {
     <textarea id="bulkTa" placeholder="Иван 1&#10;Пётр 3&#10;Аня 2"></textarea>
     <button class="primary wide" id="bulkOk" style="margin-top:10px">Добавить</button>`, el => {
     el.querySelector("#bulkOk").onclick = () => {
-      let n = 0;
+      let n = 0; const added = [];
       for (let line of el.querySelector("#bulkTa").value.replace(/,/g, "\n").split("\n")) {
         line = line.replace(/^\s*\d+\s*[.)]\s*/, "").trim(); if (!line) continue;
         const m = line.match(/^(.*?)[\s\-–—:(]+(?:гр\.?\s*|группа\s*)?([0-5])\)?$/i);
-        if (m && m[1].trim()) n += addPlayer(m[1], +m[2]); else n += addPlayer(line, null);
+        const p = m && m[1].trim() ? addPlayer(m[1], +m[2]) : addPlayer(line, null);
+        if (p) { n++; added.push(p.id); }
       }
       save(); closeSheet(); renderPlayers(); toast(`Добавлено: ${n}`);
+      const fresh = tourOn() ? [...new Set(added)].filter(id => !S.tour.players.includes(id)) : [];
+      if (fresh.length) askJoin(fresh);
     };
   });
 };
