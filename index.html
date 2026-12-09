@@ -183,6 +183,7 @@
   .fp .who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fp .who small { color: var(--muted); font-size: 12px; }
   .fp .sum { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .fp .fbtns { display: flex; flex-direction: column; gap: 4px; } .fp .fbtns button { padding: 6px 10px; font-size: 13px; min-height: 0; }
   .fp button { padding: 7px 10px; font-size: 13px; }
   .fp.unpaid .sum { color: var(--red); }
   .log { font-size: 13px; color: var(--ivory-dim); padding: 7px 10px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; }
@@ -235,6 +236,7 @@
         <div class="row" style="margin-top:12px">
           <div class="grow"><div class="lbl">Входной платёж</div><input class="num" type="number" inputmode="numeric" min="0" id="hFee" placeholder="0"></div>
           <div class="grow"><div class="lbl">Докупка</div><input class="num" type="number" inputmode="numeric" min="0" id="hRebuy" placeholder="0"></div>
+          <div class="grow"><div class="lbl">Аддон</div><input class="num" type="number" inputmode="numeric" min="0" id="hAddon" placeholder="0"></div>
         </div>
         <div class="lbl" style="margin-top:12px">Валюта</div>
         <div class="chips" id="hCur"></div>
@@ -370,7 +372,9 @@
       <div class="row">
         <div class="grow"><div class="lbl">Входной платёж</div><input class="num" type="number" inputmode="numeric" min="0" id="feeIn"></div>
         <div class="grow"><div class="lbl">Докупка</div><input class="num" type="number" inputmode="numeric" min="0" id="rebuyIn"></div>
+        <div class="grow"><div class="lbl">Аддон</div><input class="num" type="number" inputmode="numeric" min="0" id="addonIn"></div>
       </div>
+      <p class="hint" style="margin:6px 0 0">Аддон x2 — двойная сумма аддона.</p>
       <div class="lbl" style="margin-top:12px">Валюта</div>
       <div class="chips" id="curChips"></div>
     </div>
@@ -446,13 +450,13 @@ const defaults = () => ({
   timer: null,         // {endsAt, pausedLeft, total, done, warned:[]}
   tour: null,          // {players:[id], out:[{id, place, game, table, index}], done, date, location}
   meta: { date: today(), location: "" },  // дата и место следующего/текущего турнира
-  fund: { fee: 0, rebuy: 0, cur: "₽" },   // суммы по умолчанию и валюта
-  pays: [],            // платежи текущего турнира: {id, pid, amount, kind:"entry"|"rebuy", stage, ts}
+  fund: { fee: 0, rebuy: 0, addon: 0, cur: "₽" },   // суммы по умолчанию и валюта
+  pays: [],            // платежи текущего турнира: {id, pid, amount, kind:"entry"|"rebuy"|"addon"|"addon2", stage, ts}
   archive: [],         // завершённые турниры: {id, date, location, games, finishedAt, places:[{name, group, place}]}
 });
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function fmtDate(iso) { try { return new Date(iso + "T00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } }
-const APP_V = "2026.12.09-11";
+const APP_V = "2026.12.09-12";
 // Telegram и GitHub Pages кэшируют страницу: проверяем свежую версию и перезагружаемся, если она новее
 (function checkUpdate() {
   if (location.protocol === "file:") return;
@@ -816,11 +820,11 @@ function tourTitle(m) { return m.name || "Колхоз · " + fmtDate(m.date || 
 let editing = false, draft = null;
 function newDraft() {
   return { name: "", date: today(), location: S.meta.location || (S.archive[0] && S.archive[0].location) || "",
-           fee: S.fund.fee || 0, rebuy: S.fund.rebuy || 0, cur: S.fund.cur || "₽", minutes: S.minutes };
+           fee: S.fund.fee || 0, rebuy: S.fund.rebuy || 0, addon: S.fund.addon || 0, cur: S.fund.cur || "₽", minutes: S.minutes };
 }
 function editDraft() {
   const m = curMeta();
-  return { name: m.name || "", date: m.date || today(), location: m.location || "", fee: S.fund.fee, rebuy: S.fund.rebuy, cur: S.fund.cur, minutes: S.minutes };
+  return { name: m.name || "", date: m.date || today(), location: m.location || "", fee: S.fund.fee, rebuy: S.fund.rebuy, addon: S.fund.addon || 0, cur: S.fund.cur, minutes: S.minutes };
 }
 function renderForm() {
   const d = draft || (draft = editing ? editDraft() : newDraft());
@@ -829,7 +833,7 @@ function renderForm() {
   document.getElementById("createBtn").textContent = editing ? "Сохранить" : "🎱 Создать турнир";
   document.getElementById("cancelEditBtn").classList.toggle("hidden", !editing);
   const set = (id, v) => { const el = document.getElementById(id); if (document.activeElement !== el) el.value = v; };
-  set("hName", d.name); set("hDate", d.date); set("hLoc", d.location); set("hFee", d.fee || ""); set("hRebuy", d.rebuy || "");
+  set("hName", d.name); set("hDate", d.date); set("hLoc", d.location); set("hFee", d.fee || ""); set("hRebuy", d.rebuy || ""); set("hAddon", d.addon || "");
   document.getElementById("hCur").innerHTML = CURS.map(c => `<button class="chip ${d.cur === c ? "on" : ""}" data-c="${c}">${c}</button>`).join("");
   document.querySelectorAll("#hCur .chip").forEach(c => c.onclick = () => { d.cur = c.dataset.c; haptic("tap"); renderForm(); });
   document.getElementById("hMin").innerHTML = MINUTES.map(m => `<button class="chip ${d.minutes === m ? "on" : ""}" data-m="${m}">${m ? m : "без таймера"}</button>`).join("");
@@ -838,12 +842,12 @@ function renderForm() {
   document.getElementById("locList").innerHTML = locs.map(x => `<option value="${esc(x)}">`).join("");
 }
 [["hName", "name"], ["hDate", "date"], ["hLoc", "location"]].forEach(([id, k]) => document.getElementById(id).addEventListener("input", e => { if (draft) draft[k] = e.target.value; }));
-[["hFee", "fee"], ["hRebuy", "rebuy"]].forEach(([id, k]) => document.getElementById(id).addEventListener("input", e => { if (draft) draft[k] = Math.max(0, Math.round(+e.target.value || 0)); }));
+[["hFee", "fee"], ["hRebuy", "rebuy"], ["hAddon", "addon"]].forEach(([id, k]) => document.getElementById(id).addEventListener("input", e => { if (draft) draft[k] = Math.max(0, Math.round(+e.target.value || 0)); }));
 document.getElementById("createBtn").onclick = () => {
   const d = draft; if (!d) return;
   d.name = d.name.trim(); d.location = d.location.trim();
   if (!d.date) { toast("Укажите дату"); return; }
-  S.fund.fee = d.fee; S.fund.rebuy = d.rebuy; S.fund.cur = d.cur; S.minutes = d.minutes;
+  S.fund.fee = d.fee; S.fund.rebuy = d.rebuy; S.fund.addon = d.addon || 0; S.fund.cur = d.cur; S.minutes = d.minutes;
   if (editing) {
     const m = curMeta(); m.name = d.name; m.date = d.date; m.location = d.location;
     if (m !== S.meta) Object.assign(S.meta, { name: d.name, date: d.date, location: d.location });
@@ -879,7 +883,7 @@ function renderHome() {
   const m = curMeta(), T = S.tour;
   document.getElementById("homeTitle").textContent = tourTitle(m);
   document.getElementById("homeSub").textContent = [fmtDate(m.date || today()), m.location || "место не указано",
-    S.fund.fee ? `взнос ${money(S.fund.fee)}` : "", S.fund.rebuy ? `докупка ${money(S.fund.rebuy)}` : "", S.minutes ? `${S.minutes} мин на партию` : "без таймера"].filter(Boolean).join(" · ");
+    S.fund.fee ? `взнос ${money(S.fund.fee)}` : "", S.fund.rebuy ? `докупка ${money(S.fund.rebuy)}` : "", S.fund.addon ? `аддон ${money(S.fund.addon)}` : "", S.minutes ? `${S.minutes} мин на партию` : "без таймера"].filter(Boolean).join(" · ");
   const reg = T ? T.players.length : active().length;
   const paid = fundPlayers().filter(pid => paidOf(pid).total).length;
   const total = fundSummary().total;
@@ -981,7 +985,15 @@ function stageNow() {
 }
 function paidOf(pid) {
   const ps = S.pays.filter(x => x.pid === pid);
-  return { list: ps, total: ps.reduce((a, x) => a + x.amount, 0), entry: ps.some(x => x.kind === "entry"), rebuys: ps.filter(x => x.kind === "rebuy").length };
+  const cnt = (k) => ps.filter(x => x.kind === k).length;
+  return { list: ps, total: ps.reduce((a, x) => a + x.amount, 0), entry: ps.some(x => x.kind === "entry"), rebuys: cnt("rebuy"), addons: cnt("addon"), addons2: cnt("addon2") };
+}
+const KIND = { entry: "взнос", rebuy: "докупка", addon: "аддон", addon2: "аддон x2" };
+function kindAmt(k) { return k === "entry" ? S.fund.fee : k === "rebuy" ? (S.fund.rebuy || S.fund.fee) : k === "addon" ? S.fund.addon : k === "addon2" ? 2 * (S.fund.addon || 0) : 0; }
+// «докупок: 2 · аддон · аддон x2» — для строк фонда, архива и текста
+function extrasTxt(r) {
+  const n = (v, one) => v ? (v > 1 ? `${one}: ${v}` : one) : "";
+  return [r.rebuys ? `докупок: ${r.rebuys}` : "", n(r.addons, "аддон"), n(r.addons2, "аддон x2")].filter(Boolean).join(" · ");
 }
 function fundPlayers() {  // участники: зафиксированный состав турнира, а до старта — отмеченные галочкой
   const ids = S.tour ? S.tour.players.slice() : active().map(p => p.id);
@@ -998,7 +1010,7 @@ function removePay(id) { S.pays = S.pays.filter(x => x.id !== id); if (S.tour &&
 // платежи только тех, кто есть в списке участников фонда (без «осиротевших» от удалённых игроков)
 function fundPays() { const ids = new Set(fundPlayers()); return S.pays.filter(x => ids.has(x.pid)); }
 function fundSummary() {
-  const by = fundPlayers().map(pid => { const o = paidOf(pid); return { name: nameOf(pid), amount: o.total, entry: o.entry, rebuys: o.rebuys }; }).filter(r => r.amount);
+  const by = fundPlayers().map(pid => { const o = paidOf(pid); return { name: nameOf(pid), amount: o.total, entry: o.entry, rebuys: o.rebuys, addons: o.addons, addons2: o.addons2 }; }).filter(r => r.amount);
   return { cur: S.fund.cur, total: fundPays().reduce((a, x) => a + x.amount, 0), byPlayer: by.sort((a, b) => b.amount - a.amount) };
 }
 function quickRebuy(pid) {
@@ -1007,26 +1019,28 @@ function quickRebuy(pid) {
   const x = addPay(pid, amt, "rebuy"); haptic("success"); save(); renderAll();
   undoBar(`${nameOf(pid)}: докупка ${money(amt)}`, () => { removePay(x.id); save(); renderAll(); });
 }
-function openPaySheet(pid) {
-  const o = paidOf(pid), kind0 = o.entry ? "rebuy" : "entry";
-  const def = kind0 === "entry" ? S.fund.fee : (S.fund.rebuy || S.fund.fee);
-  sheet(`<h3>${esc(nameOf(pid))}</h3><p class="sub">Внесено: <b>${money(o.total)}</b>${o.rebuys ? ` · докупок: ${o.rebuys}` : ""} · этап сейчас: ${esc(stageNow())}</p>
-    ${o.list.length ? `<div class="card" style="padding:0; margin:10px 0">${o.list.map(x => `<div class="log"><span class="st">${esc(x.stage)}</span><span>${x.kind === "entry" ? "взнос" : "докупка"}</span><span class="am">${money(x.amount)}</span><button class="x" data-del="${x.id}" style="padding:0 4px">×</button></div>`).join("")}</div>` : ""}
+function openPaySheet(pid, kindPick) {
+  const o = paidOf(pid), kind0 = kindPick || (o.entry ? "rebuy" : "entry");
+  const def = kindAmt(kind0), ex = extrasTxt(o);
+  sheet(`<h3>${esc(nameOf(pid))}</h3><p class="sub">Внесено: <b>${money(o.total)}</b>${ex ? " · " + ex : ""} · этап сейчас: ${esc(stageNow())}</p>
+    ${o.list.length ? `<div class="card" style="padding:0; margin:10px 0">${o.list.map(x => `<div class="log"><span class="st">${esc(x.stage)}</span><span>${KIND[x.kind] || x.kind}</span><span class="am">${money(x.amount)}</span><button class="x" data-del="${x.id}" style="padding:0 4px">×</button></div>`).join("")}</div>` : ""}
     <div class="chips" style="margin:12px 0 8px" id="kindChips">
       <button class="chip ${kind0 === "entry" ? "on" : ""}" data-k="entry">Входной платёж</button>
       <button class="chip ${kind0 === "rebuy" ? "on" : ""}" data-k="rebuy">Докупка</button>
+      <button class="chip ${kind0 === "addon" ? "on" : ""}" data-k="addon">Аддон</button>
+      <button class="chip ${kind0 === "addon2" ? "on" : ""}" data-k="addon2">Аддон x2</button>
     </div>
     <div class="row"><input class="num grow" type="number" inputmode="numeric" min="0" id="payAmt" value="${def || ""}" placeholder="Сумма, ${esc(S.fund.cur)}">
     <button class="primary" id="payOk" style="min-height:46px">Внести</button></div>`, el => {
     let kind = kind0;
     el.querySelectorAll("#kindChips .chip").forEach(c => c.onclick = () => {
       kind = c.dataset.k; el.querySelectorAll("#kindChips .chip").forEach(x => x.classList.toggle("on", x === c));
-      const v = kind === "entry" ? S.fund.fee : (S.fund.rebuy || S.fund.fee); if (v) el.querySelector("#payAmt").value = v;
+      const v = kindAmt(kind); el.querySelector("#payAmt").value = v || "";
     });
     el.querySelector("#payOk").onclick = () => {
       const v = Math.round(+el.querySelector("#payAmt").value || 0);
       if (v <= 0) { toast("Введите сумму"); return; }
-      addPay(pid, v, kind); haptic("success"); save(); closeSheet(); renderAll(); toast(`${nameOf(pid)}: +${money(v)}`);
+      addPay(pid, v, kind); haptic("success"); save(); closeSheet(); renderAll(); toast(`${nameOf(pid)}: ${KIND[kind]} +${money(v)}`);
     };
     el.querySelectorAll("[data-del]").forEach(b => b.onclick = () => confirmBox("Удалить этот платёж?", () => { removePay(b.dataset.del); save(); closeSheet(); renderAll(); }));
   });
@@ -1034,10 +1048,11 @@ function openPaySheet(pid) {
 const CURS = ["₽", "฿", "$", "€"];
 document.getElementById("feeIn").addEventListener("input", e => { S.fund.fee = Math.max(0, Math.round(+e.target.value || 0)); save(); });
 document.getElementById("rebuyIn").addEventListener("input", e => { S.fund.rebuy = Math.max(0, Math.round(+e.target.value || 0)); save(); });
+document.getElementById("addonIn").addEventListener("input", e => { S.fund.addon = Math.max(0, Math.round(+e.target.value || 0)); save(); });
 function fundText() {
   const f = fundSummary(), m = curMeta();
   let t = `💰 Колхоз — фонд турнира\n${fmtDate(m.date || today())}${m.location ? " · " + m.location : ""}\nИтого: ${money(f.total)}\n\n`;
-  for (const r of f.byPlayer) t += `${r.name}: ${money(r.amount)}${r.rebuys ? ` (докупок: ${r.rebuys})` : ""}\n`;
+  for (const r of f.byPlayer) { const ex = extrasTxt(r); t += `${r.name}: ${money(r.amount)}${ex ? ` (${ex})` : ""}\n`; }
   const unpaid = fundPlayers().filter(pid => !paidOf(pid).total).map(nameOf);
   if (unpaid.length) t += `\nНе внесли: ${unpaid.join(", ")}`;
   return t.trim();
@@ -1047,30 +1062,30 @@ function renderFund() {
   const fee = document.getElementById("feeIn"), rb = document.getElementById("rebuyIn");
   if (document.activeElement !== fee) fee.value = S.fund.fee || "";
   if (document.activeElement !== rb) rb.value = S.fund.rebuy || "";
+  const ad = document.getElementById("addonIn"); if (document.activeElement !== ad) ad.value = S.fund.addon || "";
   document.getElementById("curChips").innerHTML = CURS.map(c => `<button class="chip ${S.fund.cur === c ? "on" : ""}" data-c="${c}">${c}</button>`).join("");
   document.querySelectorAll("#curChips .chip").forEach(c => c.onclick = () => { S.fund.cur = c.dataset.c; if (S.tour && S.tour.done) syncArchive(); save(); renderFund(); });
   const m = curMeta();
   document.getElementById("fundSub").textContent = `${fmtDate(m.date || today())}${m.location ? " · " + m.location : ""} · этап: ${stageNow()}`;
   const f = fundSummary(), ids = fundPlayers();
-  const fp = fundPays(), nEntry = fp.filter(x => x.kind === "entry").length, nRe = fp.filter(x => x.kind === "rebuy").length;
+  const fp = fundPays(), nEntry = fp.filter(x => x.kind === "entry").length, nRe = fp.filter(x => x.kind === "rebuy").length, nA = fp.filter(x => x.kind === "addon").length, nA2 = fp.filter(x => x.kind === "addon2").length;
   document.getElementById("fundTotal").textContent = money(f.total);
-  document.getElementById("fundCounts").textContent = `входных платежей: ${nEntry} · докупок: ${nRe} · не внесли: ${ids.filter(pid => !paidOf(pid).total).length}`;
+  document.getElementById("fundCounts").textContent = `входных платежей: ${nEntry} · докупок: ${nRe}` + (nA ? ` · аддонов: ${nA}` : "") + (nA2 ? ` · аддонов x2: ${nA2}` : "") + ` · не внесли: ${ids.filter(pid => !paidOf(pid).total).length}`;
   const out = S.tour ? new Set(S.tour.out.map(o => o.id)) : new Set();
   const rows = ids.map(pid => ({ pid, o: paidOf(pid) })).sort((a, b) => (a.o.total > 0) - (b.o.total > 0) || b.o.total - a.o.total || nameOf(a.pid).localeCompare(nameOf(b.pid), "ru"));
   document.getElementById("fundList").innerHTML = rows.length ? rows.map(({ pid, o }) => `
     <div class="fp ${o.total ? "" : "unpaid"}" data-pid="${pid}">
       <div class="who"><b>${esc(nameOf(pid))}${out.has(pid) ? ` <small>· выбыл</small>` : ""}</b>
-        <small>${o.total ? (o.entry ? "взнос" : "без взноса") + (o.rebuys ? ` · докупок: ${o.rebuys}` : "") : "не внёс"}</small></div>
+        <small>${o.total ? (o.entry ? "взнос" : "без взноса") + (extrasTxt(o) ? " · " + extrasTxt(o) : "") : "не внёс"}</small></div>
       <span class="sum">${money(o.total)}</span>
-      ${o.entry ? `<button class="ghost" data-act="re">+ докупка</button>` : `<button class="primary" data-act="pay">Взнос</button>`}
+      ${o.entry ? `<div class="fbtns"><button class="ghost" data-act="re">+ докупка</button><button class="ghost" data-act="ad">+ аддон</button></div>` : `<button class="primary" data-act="pay">Взнос</button>`}
     </div>`).join("") : `<div class="hint" style="padding:12px">Отметьте игроков на вкладке «Игроки».</div>`;
   document.querySelectorAll("#fundList .fp").forEach(r => {
     r.querySelector(".who").onclick = () => openPaySheet(r.dataset.pid);
-    const b = r.querySelector("button");
-    b.onclick = () => b.dataset.act === "re" ? quickRebuy(r.dataset.pid) : openPaySheet(r.dataset.pid);
+    r.querySelectorAll("button").forEach(b => b.onclick = () => b.dataset.act === "re" ? quickRebuy(r.dataset.pid) : b.dataset.act === "ad" ? openPaySheet(r.dataset.pid, "addon") : openPaySheet(r.dataset.pid));
   });
   document.getElementById("fundLog").innerHTML = fp.length ? fp.slice().reverse().map(x => `
-    <div class="log"><span class="st">${esc(x.stage)}</span><span>${esc(nameOf(x.pid))} · ${x.kind === "entry" ? "взнос" : "докупка"}</span><span class="am">${money(x.amount)}</span></div>`).join("")
+    <div class="log"><span class="st">${esc(x.stage)}</span><span>${esc(nameOf(x.pid))} · ${KIND[x.kind] || x.kind}</span><span class="am">${money(x.amount)}</span></div>`).join("")
     : `<div class="hint" style="padding:12px">Платежей пока нет.</div>`;
 }
 
@@ -1235,7 +1250,7 @@ function openArchive(id) {
   sheet(`<h3>${esc(fmtDate(a.date))}</h3><p class="sub">${esc(a.location || "место не указано")} · ${a.places.length} игроков · партий: ${a.games}</p>
     <div class="card places" style="margin:10px 0">${a.places.map(o => `<div class="pl"><span class="pn">${MEDAL[o.place] || o.place}</span><span class="name">${esc(o.name)}</span>${hasG(o.group) ? `<span class="ball sm" data-g="${o.group}">${o.group}</span>` : ""}</div>`).join("")}</div>
     ${a.fund && a.fund.total ? `<div class="lbl">Фонд: ${a.fund.total.toLocaleString("ru-RU")} ${esc(a.fund.cur)}</div>
-      <div class="card" style="padding:0; margin:4px 0 10px">${a.fund.byPlayer.map(r => `<div class="log"><span>${esc(r.name)}${r.rebuys ? ` · докупок: ${r.rebuys}` : ""}</span><span class="am">${r.amount.toLocaleString("ru-RU")} ${esc(a.fund.cur)}</span></div>`).join("")}</div>` : ""}
+      <div class="card" style="padding:0; margin:4px 0 10px">${a.fund.byPlayer.map(r => `<div class="log"><span>${esc(r.name)}${extrasTxt(r) ? " · " + extrasTxt(r) : ""}</span><span class="am">${r.amount.toLocaleString("ru-RU")} ${esc(a.fund.cur)}</span></div>`).join("")}</div>` : ""}
     <div class="row"><div style="flex:0 0 44%"><div class="lbl">Дата</div><input type="date" id="aDate" value="${esc(a.date)}"></div>
     <div class="grow"><div class="lbl">Место</div><input type="text" id="aLoc" list="locList" value="${esc(a.location || "")}"></div></div>
     <div class="btns" style="margin-top:10px"><button class="primary" id="aShare">📤 В чат</button><button class="ghost" id="aSave">Сохранить</button></div>
