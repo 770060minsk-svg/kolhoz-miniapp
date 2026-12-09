@@ -452,7 +452,7 @@ const defaults = () => ({
 });
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function fmtDate(iso) { try { return new Date(iso + "T00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } }
-const APP_V = "2026.12.09-10";
+const APP_V = "2026.12.09-11";
 // Telegram и GitHub Pages кэшируют страницу: проверяем свежую версию и перезагружаемся, если она новее
 (function checkUpdate() {
   if (location.protocol === "file:") return;
@@ -542,6 +542,13 @@ function tableSizes(n, t) {
   t = Math.max(1, Math.min(t, n));
   const base = Math.floor(n / t), extra = n % t;
   return Array.from({ length: t }, (_, i) => base + (i < extra ? 1 : 0));
+}
+// Столы, где меньше людей, — в конце: 4 / 4 / 3, а не 3 / 4 / 4. Возвращает новый номер стола ti.
+function sortTables(ti) {
+  const fr = S.drawFrac || [];
+  const idx = S.seating.map((_, i) => i).sort((a, b) => S.seating[b].length - S.seating[a].length || a - b);
+  S.seating = idx.map(i => S.seating[i]); S.drawFrac = idx.map(i => fr[i] === undefined ? null : fr[i]);
+  return ti === undefined ? -1 : idx.indexOf(ti);
 }
 function pairsOf(seating) {
   const out = [];
@@ -660,7 +667,7 @@ function deletePlayer(p) {
       if (left.length <= 2) { S.seating = left.length ? [left.slice()] : []; S.drawFrac = [liveFrac()]; msg += left.length === 2 ? ". Финал: " + left.map(nameOf).join(" — ") : ""; }
       else {
         const rest = table >= 0 ? S.seating[table].filter(x => x !== id) : [];
-        if (rest.length >= MIN_AT_TABLE) { S.seating[table] = draw(rest, 1)[0]; markDrawn(table); msg += S.seating.length > 1 ? `. Жеребьёвка за столом ${table + 1}` : ". Новая жеребьёвка"; }
+        if (rest.length >= MIN_AT_TABLE) { S.seating[table] = draw(rest, 1)[0]; markDrawn(table); const nt = sortTables(table); msg += S.seating.length > 1 ? `. Жеребьёвка за столом ${table + 1}` + (nt !== table ? ` — теперь это стол ${nt + 1}` : "") : ". Новая жеребьёвка"; }
         else { S.tables = Math.min(S.tables, maxTables()); S.seating = draw(left, S.tables); S.drawFrac = S.seating.map(() => liveFrac()); msg += ". Жеребьёвка за всеми столами"; }
       }
     }
@@ -1081,10 +1088,10 @@ function eliminate(id) {
   haptic("warning");
   const left = aliveIds();
   // после вылета — жеребьёвка за его столом; если там осталось двое (или стол пуст) — заново за всеми столами
-  let full = false;
+  let full = false, newT = table;
   if (left.length > 2) {
     const rest = table >= 0 ? S.seating[table].filter(x => x !== id) : [];
-    if (rest.length >= MIN_AT_TABLE) { S.seating[table] = draw(rest, 1)[0]; markDrawn(table); }
+    if (rest.length >= MIN_AT_TABLE) { S.seating[table] = draw(rest, 1)[0]; markDrawn(table); newT = sortTables(table); }
     else { full = true; S.tables = Math.min(S.tables, maxTables()); S.seating = draw(left, S.tables); S.drawFrac = S.seating.map(() => liveFrac()); }
   } else { S.seating = left.length ? [left.slice()] : []; S.drawFrac = [liveFrac()]; }
   if (left.length === 1) {
@@ -1094,7 +1101,7 @@ function eliminate(id) {
     return;
   }
   if (left.length === 2) undoBar(`${nameOf(id)} — ${n} место. Финал: ${left.map(nameOf).join(" — ")}`, () => returnPlayer(id));
-  else undoBar(`${nameOf(id)} — ${n} место. ${full ? "Жеребьёвка за всеми столами" : S.seating.length > 1 ? `Жеребьёвка за столом ${table + 1}` : "Новая жеребьёвка"}`, () => returnPlayer(id));
+  else undoBar(`${nameOf(id)} — ${n} место. ${full ? "Жеребьёвка за всеми столами" : S.seating.length > 1 ? `Жеребьёвка за столом ${table + 1}` + (newT !== table ? ` — теперь это стол ${newT + 1}` : "") : "Новая жеребьёвка"}`, () => returnPlayer(id));
   save(); renderAll();
 }
 
@@ -1109,8 +1116,9 @@ function returnPlayer(id) {
   for (let i = k; i < S.tour.out.length; i++) S.tour.out[i].place += 1;
   if (k === S.tour.out.length && o.prev) { S.seating = o.prev; S.drawFrac = o.prevFrac || []; }  // отменили последний вылет — вернуть прежнюю расстановку
   else if (o.table >= 0 && S.seating[o.table]) S.seating[o.table].splice(Math.min(o.index, S.seating[o.table].length), 0, id);
-  else if (S.seating.length) S.seating[0].push(id);
+  else if (S.seating.length) S.seating[S.seating.length - 1].push(id);
   else S.seating = [aliveIds()];
+  sortTables();
   haptic("success"); toast(`${nameOf(id)} снова в игре`);
   save(); renderAll();
 }
