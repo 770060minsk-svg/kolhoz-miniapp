@@ -547,6 +547,14 @@ function draw(ids, tables) {
 function groupFora(a, b) { const ga = groupOf(a), gb = groupOf(b); return hasG(ga) && hasG(gb) ? Math.max(0, ga - gb) : 0; }
 function foraOf(a, b) { const k = pk(a, b); return k in S.overrides ? [S.overrides[k], true] : [groupFora(a, b), false]; }
 function setFora(a, b, v) { if (v === null || v === groupFora(a, b)) delete S.overrides[pk(a, b)]; else S.overrides[pk(a, b)] = v; }
+// Фора поминутно: если стол пережеребили посреди партии, фора уменьшается по оставшемуся времени.
+// Полная фора F на всю партию → один шар на каждые (партия / F) минут, с округлением вверх.
+// Пример: 3 шара на 30 мин — осталось >20 мин → 3, 10–20 → 2, до 10 → 1.
+function liveFrac() { const T = S.timer; return T && !T.done && T.total ? Math.max(0, Math.min(1, leftSec() / T.total)) : null; }
+function markDrawn(ti) { if (!S.drawFrac) S.drawFrac = []; S.drawFrac[ti] = liveFrac(); }
+function tableFrac(ti) { if (!(S.timer && !S.timer.done && S.timer.total)) return null; const f = (S.drawFrac || [])[ti]; return f === null || f === undefined ? null : f; }
+function scaleFora(v, ti) { const f = tableFrac(ti); return f === null || v <= 0 ? v : Math.min(v, Math.ceil(v * f - 1e-9)); }
+function foraAt(a, b, ti) { const [full, manual] = foraOf(a, b); return [scaleFora(full, ti), manual, full]; }
 // b даёт a: текст для пары «a, затем b»
 function foraLine(a, b, v) { return v > 0 ? `${nameOf(b)} даёт ${v} ${balls(v)} ➜ ${nameOf(a)}` : `${nameOf(b)} → ${nameOf(a)}: без форы`; }
 function balls(n) { n = Math.abs(n); const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? "шар" : [2, 3, 4].includes(d) && ![12, 13, 14].includes(h) ? "шара" : "шаров"; }
@@ -665,7 +673,7 @@ function doDraw() {
   const noGroup = ids.filter(id => !hasG(groupOf(id)));
   if (noGroup.length) { toast(`Нет группы: ${noGroup.map(nameOf).join(", ")}`); haptic("error"); showTab("players"); return; }
   S.tables = Math.min(S.tables, maxTables());
-  S.seating = draw(ids, S.tables); haptic("success"); save(); renderGame();
+  S.seating = draw(ids, S.tables); S.drawFrac = S.seating.map(() => liveFrac()); haptic("success"); save(); renderGame();
 }
 document.getElementById("drawBtn").onclick = doDraw;
 document.getElementById("reshuffleBtn").onclick = doDraw;
@@ -678,11 +686,12 @@ function seatingHTML(compact) {
   return S.seating.map((order, ti) => `
     <div class="card table">
       <div class="table-h"><b>${isFinal() ? "🏆 Финал" : "Стол " + (ti + 1)}</b><span class="hint" style="margin:0">${order.length} чел.</span></div>
+      ${tableFrac(ti) !== null && tableFrac(ti) < 1 ? `<div class="hint" style="margin:0 0 6px">⏱ Пережеребьёвка посреди партии: осталось ${Math.ceil(tableFrac(ti) * S.timer.total / 60)} мин из ${Math.round(S.timer.total / 60)} — форы уменьшены по времени</div>` : ""}
       ${order.map((id, i) => {
-        const nxt = order[(i + 1) % order.length]; const [v, manual] = foraOf(id, nxt);
+        const nxt = order[(i + 1) % order.length]; const [v, manual, full] = foraAt(id, nxt, ti);
         const cls = v > 0 ? "give" : "zero";
         return `<div class="seat"><span class="n">${i + 1}</span><span class="ball sm" data-g="${hasG(groupOf(id)) ? groupOf(id) : ""}">${gTxt(groupOf(id))}</span><span class="name">${esc(nameOf(id))}</span>${canOut ? `<button class="outb" data-out="${id}">вылетел</button>` : ""}</div>
-          ${order.length > 1 ? `<div class="link"><button class="fora ${cls} ${manual ? "manual" : ""}" data-a="${id}" data-b="${nxt}" ${compact ? "disabled style='opacity:1'" : ""}>${esc(foraLine(id, nxt, v))}</button></div>` : ""}`;
+          ${order.length > 1 ? `<div class="link"><button class="fora ${cls} ${manual ? "manual" : ""}" data-a="${id}" data-b="${nxt}" ${compact ? "disabled style='opacity:1'" : ""}>${esc(foraLine(id, nxt, v))}${v !== full ? ` (из ${full})` : ""}</button></div>` : ""}`;
       }).join("")}
       ${order.length < MIN_AT_TABLE && !isFinal() ? `<div class="warn">⚠️ ${order.length < 2 ? "Игрок остался один — сделайте новую жеребьёвку" : `Меньше ${MIN_AT_TABLE} игроков за столом`}</div>` : ""}
     </div>`).join("");
@@ -843,7 +852,7 @@ function shareText() {
     t += `\nСтол ${ti + 1}:\n`;
     order.forEach((id, i) => {
       const nxt = order[(i + 1) % order.length]; const [v] = foraOf(id, nxt);
-      const prv = order[(i - 1 + order.length) % order.length], [pv] = foraOf(prv, id);
+      const prv = order[(i - 1 + order.length) % order.length], [pv] = foraAt(prv, id, ti);
       t += `${i + 1}. ${nameOf(id)} (гр.${gTxt(groupOf(id))})` + (order.length > 1 && pv > 0 ? ` — даёт ${pv} ${balls(pv)} ➜ ${nameOf(prv)}` : "") + "\n";
     });
   });
@@ -969,17 +978,17 @@ function eliminate(id) {
   const n = aliveIds().length;
   let table = -1, index = -1;
   S.seating.forEach((order, ti) => { const i = order.indexOf(id); if (i >= 0) { table = ti; index = i; } });
-  const prev = S.seating.map(o => o.slice());
-  S.tour.out.push({ id, place: n, game: S.gameNo, table, index, prev });
+  const prev = S.seating.map(o => o.slice()), prevFrac = (S.drawFrac || []).slice();
+  S.tour.out.push({ id, place: n, game: S.gameNo, table, index, prev, prevFrac });
   haptic("warning");
   const left = aliveIds();
   // после вылета — жеребьёвка за его столом; если там осталось двое (или стол пуст) — заново за всеми столами
   let full = false;
   if (left.length > 2) {
     const rest = table >= 0 ? S.seating[table].filter(x => x !== id) : [];
-    if (rest.length >= MIN_AT_TABLE) S.seating[table] = draw(rest, 1)[0];
-    else { full = true; S.tables = Math.min(S.tables, maxTables()); S.seating = draw(left, S.tables); }
-  } else S.seating = left.length ? [left.slice()] : [];
+    if (rest.length >= MIN_AT_TABLE) { S.seating[table] = draw(rest, 1)[0]; markDrawn(table); }
+    else { full = true; S.tables = Math.min(S.tables, maxTables()); S.seating = draw(left, S.tables); S.drawFrac = S.seating.map(() => liveFrac()); }
+  } else { S.seating = left.length ? [left.slice()] : []; S.drawFrac = [liveFrac()]; }
   if (left.length === 1) {
     S.tour.out.push({ id: left[0], place: 1, game: S.gameNo, table: -1, index: -1, fin: true });
     finishTour();
@@ -1000,7 +1009,7 @@ function returnPlayer(id) {
   const o = S.tour.out[k];
   S.tour.out.splice(k, 1);
   for (let i = k; i < S.tour.out.length; i++) S.tour.out[i].place += 1;
-  if (k === S.tour.out.length && o.prev) S.seating = o.prev;  // отменили последний вылет — вернуть прежнюю расстановку
+  if (k === S.tour.out.length && o.prev) { S.seating = o.prev; S.drawFrac = o.prevFrac || []; }  // отменили последний вылет — вернуть прежнюю расстановку
   else if (o.table >= 0 && S.seating[o.table]) S.seating[o.table].splice(Math.min(o.index, S.seating[o.table].length), 0, id);
   else if (S.seating.length) S.seating[0].push(id);
   else S.seating = [aliveIds()];
@@ -1173,7 +1182,7 @@ function startGame() {
     S.tour = { players: S.seating.flat(), out: [], done: false, name: S.meta.name || "", date: S.meta.date || today(), location: S.meta.location || "" };
     S.gameNo = 0;
   }
-  S.gameNo += 1;
+  S.gameNo += 1; S.drawFrac = [];
   for (const [a, b] of pairsOf(S.seating)) S.history[pk(a, b)] = (S.history[pk(a, b)] || 0) + 1;
   const total = S.minutes * 60;
   S.timer = { endsAt: total ? Date.now() + total * 1000 : null, pausedLeft: null, total, done: false, warned: [] };
@@ -1233,7 +1242,7 @@ function renderTimer() {
   document.getElementById("stopBtn").textContent = T.total ? "⏹ Стоп" : "🏁 Конец";
   const mini = document.getElementById("seatingMini");
   setBanner("timerBanner");
-  const sig = JSON.stringify([S.seating, S.overrides, S.gameNo, S.tour && S.tour.out.length]);
+  const sig = JSON.stringify([S.seating, S.overrides, S.gameNo, S.tour && S.tour.out.length, S.drawFrac]);
   if (mini.dataset.v !== sig) { mini.innerHTML = seatingHTML(true); bindOut(mini); mini.dataset.v = sig; }
 }
 setInterval(tick, 250);
