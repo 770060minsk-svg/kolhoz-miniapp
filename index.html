@@ -217,6 +217,110 @@
   .places .pl .ret { font-size: 12px; color: var(--gold); border: 1px solid rgba(224,180,76,.45); border-radius: 999px; padding: 3px 9px; margin-left: 6px; background: transparent; font-weight: 600; }
   .toast { position: fixed; left: 50%; bottom: calc(90px + var(--safe-b)); transform: translateX(-50%); background: var(--ivory); color: #1b1b1b; padding: 10px 16px; border-radius: 999px; font-weight: 600; font-size: 14px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .toast.show { opacity: 1; }
+
+  /* ═════════ Liquid Glass ═════════
+     Прозрачные «стеклянные» поверхности поверх цветного сукна: размытие, блик по верхней кромке, мягкая тень.
+     Размытие (backdrop-filter) — только на крупных слоях (карточки, меню, листы), строки внутри — лёгкая подсветка. */
+  :root {
+    --glass: linear-gradient(145deg, rgba(255,255,255,.16), rgba(255,255,255,.05) 55%, rgba(255,255,255,.08));
+    --glass-strong: linear-gradient(145deg, rgba(255,255,255,.24), rgba(255,255,255,.09) 60%, rgba(255,255,255,.12));
+    --glass-line: rgba(255,255,255,.20);
+    --glass-hi: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(255,255,255,.08), inset 0 0 18px rgba(255,255,255,.04);
+    --glass-shadow: 0 10px 30px rgba(0,10,6,.35);
+    --blur: blur(22px) saturate(170%);
+    --line: rgba(255,255,255,.12);
+    --r: 22px;
+  }
+  html {
+    background:
+      radial-gradient(60% 45% at 85% 8%, rgba(224,180,76,.38), transparent 70%),
+      radial-gradient(55% 40% at 8% 38%, rgba(64,190,150,.40), transparent 70%),
+      radial-gradient(60% 45% at 90% 72%, rgba(111,168,232,.30), transparent 70%),
+      radial-gradient(50% 35% at 15% 95%, rgba(224,100,76,.26), transparent 70%),
+      linear-gradient(180deg, #0f4634 0%, #0b3326 55%, #082a1f 100%) fixed;
+    min-height: 100%;
+  }
+  body { background: transparent; }
+  h1 { font-size: 28px; font-weight: 800; letter-spacing: -.4px; }
+  h2 { letter-spacing: .8px; color: rgba(255,255,255,.62); }
+
+  .card, .stat4 > div, .banner, nav .in, .sheet, .undo, .toast {
+    background: var(--glass); border: 1px solid var(--glass-line);
+    box-shadow: var(--glass-hi), var(--glass-shadow);
+    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  }
+  .card { border-radius: var(--r); padding: 14px; }
+  .stat4 > div { border-radius: 18px; }
+  .p, .arch, .pick {
+    background: linear-gradient(145deg, rgba(255,255,255,.11), rgba(255,255,255,.04));
+    border: 1px solid rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.22);
+    border-radius: 18px;
+  }
+  .p { padding: 9px 12px; }
+
+  /* поля ввода — «утопленное» стекло */
+  input[type=text], textarea, input[type=date], input.num {
+    background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.14); border-radius: 14px;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,.25), inset 0 -1px 0 rgba(255,255,255,.08);
+  }
+  input[type=text]:focus, textarea:focus, input[type=date]:focus, input.num:focus { border-color: rgba(224,180,76,.8); box-shadow: inset 0 2px 6px rgba(0,0,0,.25), 0 0 0 3px rgba(224,180,76,.18); }
+
+  /* кнопки — стеклянные капсулы */
+  button { border-radius: 999px; transition: transform .15s cubic-bezier(.3,.7,.4,1.5), background .2s; }
+  button:active { transform: scale(.95); }
+  button:not(.ball):not(.check):not(.x):not(.primary):not(.danger):not(.chip):not(.fora):not(.outb):not(.money):not(.ret):not(.tdraw):not(.sheet-x) {
+    background: var(--glass-strong); border: 1px solid var(--glass-line); box-shadow: var(--glass-hi);
+  }
+  button.ghost { color: var(--ivory); }
+  button.primary {
+    background: linear-gradient(180deg, #f6d57e 0%, #e0b44c 55%, #c99a2e 100%); color: #2a1e05;
+    border: 1px solid rgba(255,236,180,.7);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.75), inset 0 -2px 4px rgba(120,80,0,.25), 0 8px 22px rgba(224,180,76,.35);
+  }
+  button.danger { background: rgba(224,100,76,.12); border: 1px solid rgba(224,100,76,.5); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); }
+  .wide { border-radius: 20px; }
+  .chip, .fora, .tdraw, .seat .outb, .money, .places .pl .ret {
+    background: linear-gradient(145deg, rgba(255,255,255,.14), rgba(255,255,255,.04));
+    border: 1px solid rgba(255,255,255,.18); box-shadow: inset 0 1px 0 rgba(255,255,255,.28); border-radius: 999px;
+  }
+  .chip.on, .numgrid button.on, .check.on {
+    background: linear-gradient(180deg, #f6d57e, #e0b44c 60%, #c99a2e); border-color: rgba(255,236,180,.8); color: #2a1e05;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 4px 12px rgba(224,180,76,.3);
+  }
+  .fora { border-radius: 16px; text-align: left; }
+  .seat .outb { color: #ff9d88; border-color: rgba(224,100,76,.5); background: rgba(224,100,76,.10); }
+  .money { color: var(--get); border-color: rgba(127,209,176,.45); background: rgba(127,209,176,.12); }
+  .money.none { background: transparent; border: 1px dashed rgba(255,255,255,.22); box-shadow: none; }
+  .check { border-radius: 9px; border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.06); }
+  .stepper button { width: 46px; height: 46px; }
+  .ball { box-shadow: inset -3px -4px 8px rgba(0,0,0,.35), 0 3px 8px rgba(0,0,0,.25); }
+  .ball.on { outline: 2px solid rgba(255,255,255,.85); }
+  .banner { border-radius: 18px; color: #f3d27a; background: linear-gradient(145deg, rgba(224,180,76,.22), rgba(224,180,76,.06)); border-color: rgba(224,180,76,.45); }
+  .banner.final { background: linear-gradient(145deg, rgba(224,100,76,.24), rgba(224,100,76,.06)); }
+
+  /* меню — плавающая стеклянная капсула */
+  nav { background: transparent; border-top: 0; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0 12px calc(10px + var(--safe-b)); pointer-events: none; }
+  nav .in { border-radius: 30px; padding: 5px; pointer-events: auto; background: linear-gradient(145deg, rgba(34,84,66,.80), rgba(10,40,30,.86)); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); }
+  nav button, nav button:not(.x) { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 24px; padding: 6px 0 5px; color: rgba(255,255,255,.62); }
+  nav button.on { color: var(--gold); background: linear-gradient(145deg, rgba(255,255,255,.22), rgba(255,255,255,.07)) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 10px rgba(0,0,0,.2) !important; }
+  main { padding-bottom: calc(110px + var(--safe-b)); }
+
+  /* нижний лист, подсказки */
+  .sheet-bg { background: rgba(0,12,8,.35); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+  .sheet { border-radius: 30px 30px 0 0; background: linear-gradient(160deg, rgba(30,80,62,.78), rgba(12,46,35,.82)); border-bottom: 0; }
+  .sheet::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.3); margin: -6px auto 10px; }
+  .undo { background: linear-gradient(145deg, rgba(255,255,255,.82), rgba(243,234,214,.7)); border-radius: 22px; bottom: calc(96px + var(--safe-b)); }
+  .undo button { border-radius: 999px; }
+  .toast { background: linear-gradient(145deg, rgba(255,255,255,.85), rgba(243,234,214,.72)); bottom: calc(100px + var(--safe-b)); }
+  .pod .step { box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 8px 20px rgba(0,0,0,.25); }
+  .clock-wrap::before { content: ""; position: absolute; width: min(66vw, 252px); aspect-ratio: 1; border-radius: 50%;
+    background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--glass-hi), var(--glass-shadow);
+    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+  .clock { z-index: 1; }
+  .alarm { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); background: rgba(150, 20, 20, .82); }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .card, .stat4 > div, nav .in, .sheet { background: rgba(14,58,44,.92); }
+  }
 </style>
 </head>
 <body>
@@ -463,7 +567,7 @@ const defaults = () => ({
 });
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function fmtDate(iso) { try { return new Date(iso + "T00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } }
-const APP_V = "2026.12.09-14";
+const APP_V = "2026.12.09-15";
 // Telegram и GitHub Pages кэшируют страницу: проверяем свежую версию и перезагружаемся, если она новее
 (function checkUpdate() {
   if (location.protocol === "file:") return;
