@@ -275,7 +275,7 @@
     </div>
 
     <h2 id="countH">Состав</h2>
-    <p class="sub hidden" id="lateHint">Турнир уже идёт. Добавьте нового игрока выше (или поставьте галочку тому, кто есть в списке) — он войдёт в турнир, и пройдёт жеребьёвка за всеми столами. Удобнее всего — между партиями.</p>
+    <p class="sub hidden" id="lateHint">Турнир уже идёт. Добавьте нового игрока выше (или поставьте галочку тому, кто есть в списке) — он войдёт в турнир, и пройдёт жеребьёвка за всеми столами. Удобнее всего — между партиями. Добавили лишнего — нажмите × справа: игрок уберётся из турнира.</p>
     <div class="plist" id="plist"></div>
     <div class="row" style="margin-top:10px">
       <button class="ghost grow" id="allOn">Все играют</button>
@@ -444,7 +444,7 @@ const defaults = () => ({
 });
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function fmtDate(iso) { try { return new Date(iso + "T00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } }
-const APP_V = "2026.12.09-7";
+const APP_V = "2026.12.09-8";
 // Telegram и GitHub Pages кэшируют страницу: проверяем свежую версию и перезагружаемся, если она новее
 (function checkUpdate() {
   if (location.protocol === "file:") return;
@@ -628,6 +628,42 @@ function joinTour(ids) {
     toast("Добавление отменено"); save(); renderAll();
   });
 }
+// Удалить игрока в любой момент (например, добавили по ошибке): из турнира, из списка и его платежи
+function askDelete(p) {
+  const T = inTour(p.id), paid = paidOf(p.id).total;
+  const text = `Удалить ${p.name}?` + (T ? (outIds().has(p.id) ? " Он уберётся из турнира, места остальных пересчитаются." : " Он уберётся из турнира, за его столом пройдёт новая жеребьёвка.") : "") + (paid ? ` Его платежи (${money(paid)}) уберутся из фонда.` : "");
+  confirmBox(text, () => deletePlayer(p));
+}
+function deletePlayer(p) {
+  const id = p.id, T = inTour(id);
+  const snap = JSON.parse(JSON.stringify({ roster: S.roster, pays: S.pays, tour: S.tour, seating: S.seating, drawFrac: S.drawFrac || [], tables: S.tables }));
+  let msg = `${p.name} удалён`;
+  if (T) {
+    const k = S.tour.out.findIndex(o => o.id === id);
+    if (k >= 0) {  // уже выбыл: убрать из мест; кто вылетел раньше него — на место выше
+      const pl = S.tour.out[k].place;
+      S.tour.out.splice(k, 1);
+      S.tour.out.forEach(o => { if (o.place > pl) o.place -= 1; });
+    } else {  // в игре: все выбывшие считались с ним — их места на одно выше
+      S.tour.out.forEach(o => o.place -= 1);
+      let table = -1; S.seating.forEach((o, ti) => { if (o.includes(id)) table = ti; });
+      S.tour.players = S.tour.players.filter(x => x !== id);
+      const left = aliveIds();
+      if (left.length <= 2) { S.seating = left.length ? [left.slice()] : []; S.drawFrac = [liveFrac()]; msg += left.length === 2 ? ". Финал: " + left.map(nameOf).join(" — ") : ""; }
+      else {
+        const rest = table >= 0 ? S.seating[table].filter(x => x !== id) : [];
+        if (rest.length >= MIN_AT_TABLE) { S.seating[table] = draw(rest, 1)[0]; markDrawn(table); msg += S.seating.length > 1 ? `. Жеребьёвка за столом ${table + 1}` : ". Новая жеребьёвка"; }
+        else { S.tables = Math.min(S.tables, maxTables()); S.seating = draw(left, S.tables); S.drawFrac = S.seating.map(() => liveFrac()); msg += ". Жеребьёвка за всеми столами"; }
+      }
+    }
+    S.tour.players = S.tour.players.filter(x => x !== id);
+    if (S.tour.late) delete S.tour.late[id];
+  }
+  S.pays = S.pays.filter(x => x.pid !== id);
+  S.roster = S.roster.filter(x => x.id !== id);
+  haptic("warning"); save(); renderAll();
+  undoBar(msg, () => { Object.assign(S, snap); toast(`${p.name} возвращён`); save(); renderAll(); });
+}
 function askJoin(ids, done) {
   const running = S.timer && !S.timer.done;
   confirmBox(`Добавить в турнир: ${ids.map(nameOf).join(", ")}? Сразу пройдёт жеребьёвка за всеми столами` + (running ? " — прямо посреди партии, фора пересчитается поминутно." : "."), () => { joinTour(ids); if (done) done(); });
@@ -682,8 +718,7 @@ function renderPlayers() {
     }
     if (b.dataset.act === "grp") openGroupSheet(p);
     if (b.dataset.act === "pay") openPaySheet(p.id);
-    if (b.dataset.act === "del" && inTour(p.id)) { toast("Участник турнира — удалить нельзя"); haptic("error"); return; }
-    if (b.dataset.act === "del") confirmBox(`Удалить ${p.name} из списка?`, () => { S.roster = S.roster.filter(x => x !== p); save(); renderPlayers(); });
+    if (b.dataset.act === "del") askDelete(p);
   });
 }
 function openGroupSheet(p) {
