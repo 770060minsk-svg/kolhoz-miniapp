@@ -200,6 +200,11 @@
   #homeSteps .step.now .num { border-color: var(--gold); color: var(--gold); }
   #homeSteps .step .txt { flex: 1; min-width: 0; } #homeSteps .step .txt small { display: block; color: var(--muted); font-size: 12px; }
   #homeSteps .step button { padding: 8px 12px; font-size: 14px; }
+  .alarm { position: fixed; inset: 0; z-index: 40; background: rgba(120, 10, 10, .94); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; animation: alarmPulse 1s infinite; }
+  .alarm.hidden { display: none; }
+  .alarm .big { font-size: 84px; } .alarm .t { font-size: 30px; font-weight: 800; } .alarm .s { font-size: 16px; opacity: .85; margin-bottom: 18px; }
+  .alarm button { max-width: 320px; min-height: 60px; font-size: 20px; }
+  @keyframes alarmPulse { 50% { background: rgba(180, 20, 20, .97); } }
   .undo { position: fixed; left: 12px; right: 12px; bottom: calc(84px + var(--safe-b)); max-width: 536px; margin: 0 auto; z-index: 21;
     display: none; align-items: center; gap: 10px; background: var(--ivory); color: #1b1b1b; border-radius: 14px; padding: 8px 8px 8px 14px;
     font-weight: 600; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
@@ -339,6 +344,8 @@
         <button id="plusBtn">+1 мин</button>
         <button class="danger" id="stopBtn">⏹ Стоп</button>
       </div>
+      <button class="ghost wide" id="testSoundBtn" style="margin-top:8px">🔔 Проверить звук сигнала</button>
+      <p class="hint" style="text-align:center; margin:6px 0 0">Пока идёт партия, экран не гаснет — держите приложение открытым и громкость включённой: в конце прозвучит сирена.</p>
       <div id="afterBtns" class="hidden">
         <button class="primary wide" id="nextDrawBtn">🔀 Новая партия — новая жеребьёвка</button>
         <button class="ghost wide" id="sameBtn" style="margin-top:8px">🔁 Та же расстановка</button>
@@ -412,6 +419,7 @@
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"></div>
+<div class="alarm hidden" id="alarm"><div class="big">⏰</div><div class="t" id="alarmT">Время вышло!</div><div class="s" id="alarmS"></div><button class="primary wide" id="alarmOk">Выключить сигнал</button></div>
 <div class="undo" id="undo"><span id="undoText"></span><button id="undoBtn">Отменить</button></div>
 
 <script>
@@ -444,7 +452,7 @@ const defaults = () => ({
 });
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function fmtDate(iso) { try { return new Date(iso + "T00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } }
-const APP_V = "2026.12.09-9";
+const APP_V = "2026.12.09-10";
 // Telegram и GitHub Pages кэшируют страницу: проверяем свежую версию и перезагружаемся, если она новее
 (function checkUpdate() {
   if (location.protocol === "file:") return;
@@ -1296,16 +1304,16 @@ document.getElementById("sameBtn").onclick = () => { S.timer = null; save(); sta
 
 function finish(byTime) {
   S.timer.done = true; S.timer.pausedLeft = null; S.timer.endsAt = null; save();
-  if (byTime) { haptic("error"); beep(3); toast("⏰ Время вышло!"); }
+  if (byTime) { haptic("error"); startAlarm(`Партия №${S.gameNo} окончена`); }
   renderTimer();
 }
 function tick() {
-  const T = S.timer;
+  const T = S.timer; syncWakeLock();
   document.getElementById("navTimer").classList.toggle("live", !!(T && !T.done));
   if (!T || T.done || !T.total) { if (tab === "timer") renderTimer(); return; }
   const left = leftSec();
   for (const w of WARN_AT) if (left <= w && T.total > w && !T.warned.includes(w)) {
-    T.warned.push(w); save(); haptic("warning"); beep(1); toast(`⏳ Осталось ${w / 60} мин`);
+    T.warned.push(w); save(); haptic("warning"); beep(w <= 60 ? 3 : 2, 0.7); vibrate([300, 150, 300]); toast(`⏳ Осталось ${w / 60} мин`);
   }
   if (left <= 0 && T.pausedLeft == null) return finish(true);
   if (tab === "timer") renderTimer();
@@ -1340,16 +1348,36 @@ document.addEventListener("visibilitychange", tick);
 
 /* звук: короткий «пик» через WebAudio (работает после первого касания) */
 let actx = null;
-function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} }
+function unlockAudio() { try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {} try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} }
 document.addEventListener("pointerdown", unlockAudio, { once: true });
-function beep(times) {
-  if (!actx) return;
+function beep(times, vol) {
+  unlockAudio(); if (!actx) return;
   for (let i = 0; i < times; i++) {
     const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + i * 0.35;
-    o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
-    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+    o.type = "square"; o.frequency.value = i % 2 ? 1320 : 990; o.connect(g); g.connect(actx.destination);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.6, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
     o.start(t0); o.stop(t0 + 0.3);
   }
+}
+function vibrate(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+// Сирена в конце партии: громко и повторяется, пока не нажмут «Выключить» (максимум 3 минуты)
+let alarmT = null, alarmEnd = 0;
+function startAlarm(sub) {
+  document.getElementById("alarmS").textContent = sub || "";
+  document.getElementById("alarm").classList.remove("hidden");
+  alarmEnd = Date.now() + 180000; clearInterval(alarmT);
+  const ring = () => { if (Date.now() > alarmEnd) return stopAlarm(); beep(4, 1); vibrate([600, 200, 600]); haptic("error"); };
+  ring(); alarmT = setInterval(ring, 2000);
+}
+function stopAlarm() { clearInterval(alarmT); alarmT = null; document.getElementById("alarm").classList.add("hidden"); vibrate(0); }
+document.getElementById("alarmOk").onclick = () => { stopAlarm(); haptic("success"); };
+document.getElementById("testSoundBtn").onclick = () => { unlockAudio(); beep(4, 1); vibrate([600, 200, 600]); toast("Так прозвучит сигнал — повторяется, пока не выключите"); };
+// Экран не гаснет, пока идёт партия (иначе телефон уснёт и сигнал не прозвучит)
+let wakeLock = null;
+function syncWakeLock() {
+  const want = !!(S.timer && !S.timer.done && S.timer.total) && document.visibilityState === "visible";
+  if (want && !wakeLock && navigator.wakeLock) navigator.wakeLock.request("screen").then(l => { wakeLock = l; l.addEventListener("release", () => { wakeLock = null; }); }).catch(() => {});
+  if (!want && wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
 }
 
 /* ───────────── мелочи UI ───────────── */
