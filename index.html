@@ -269,7 +269,7 @@
       <input type="text" id="newName" placeholder="Имя игрока" autocomplete="off" enterkeyhint="done">
       <div class="groups" id="newGroup" style="margin-top:10px; justify-content: space-between"></div>
       <div class="row" style="margin-top:10px">
-        <div class="grow"><div class="lbl">Входной платёж, <span class="curL"></span></div><input class="num" type="number" inputmode="numeric" min="0" step="1" id="newPay" placeholder="0 — не внёс"></div>
+        <div class="grow"><div class="lbl">Входной платёж, <span class="curL"></span></div><input class="num" type="number" inputmode="numeric" min="0" step="1" id="newPay" placeholder="пусто — не внёс"></div>
         <button class="primary" id="addBtn" style="align-self:flex-end; min-height:46px">Добавить</button>
       </div>
     </div>
@@ -444,7 +444,7 @@ const defaults = () => ({
 });
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function fmtDate(iso) { try { return new Date(iso + "T00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } }
-const APP_V = "2026.12.09-8";
+const APP_V = "2026.12.09-9";
 // Telegram и GitHub Pages кэшируют страницу: проверяем свежую версию и перезагружаемся, если она новее
 (function checkUpdate() {
   if (location.protocol === "file:") return;
@@ -676,7 +676,7 @@ document.getElementById("addBtn").onclick = () => {
   const amt = Math.round(+document.getElementById("newPay").value || 0);
   if (p && amt > 0) addPay(p.id, amt, paidOf(p.id).entry ? "rebuy" : "entry");
   save(); haptic("success");
-  const np = document.getElementById("newPay"); delete np.dataset.touched; np.value = S.fund.fee || "";
+  const np = document.getElementById("newPay"); delete np.dataset.touched; np.value = "";
   inp.value = ""; inp.focus(); renderPlayers();
   if (tourOn() && p && !S.tour.players.includes(p.id)) askJoin([p.id]);
 };
@@ -689,7 +689,6 @@ function renderPlayers() {
   renderNewGroup();
   document.querySelectorAll(".curL").forEach(e => e.textContent = S.fund.cur);
   const np = document.getElementById("newPay");
-  if (document.activeElement !== np && !np.dataset.touched) np.value = S.fund.fee || "";
   const list = document.getElementById("plist");
   const T = tourOn(), out = outIds();
   const isOn = (p) => T ? S.tour.players.includes(p.id) : p.on;
@@ -868,7 +867,7 @@ function renderHome() {
     S.fund.fee ? `взнос ${money(S.fund.fee)}` : "", S.fund.rebuy ? `докупка ${money(S.fund.rebuy)}` : "", S.minutes ? `${S.minutes} мин на партию` : "без таймера"].filter(Boolean).join(" · ");
   const reg = T ? T.players.length : active().length;
   const paid = fundPlayers().filter(pid => paidOf(pid).total).length;
-  const total = S.pays.reduce((a, x) => a + x.amount, 0);
+  const total = fundSummary().total;
   const status = !T ? "регистрация" : T.done ? "завершён" : (S.timer && !S.timer.done ? "идёт партия " + S.gameNo : "между партиями");
   document.getElementById("homeStats").innerHTML = `
     <div><b>${reg}</b><span>игроков</span></div><div><b>${money(total)}</b><span>фонд · внесли ${paid}</span></div>
@@ -981,9 +980,11 @@ function addPay(pid, amount, kind) {
   return x;
 }
 function removePay(id) { S.pays = S.pays.filter(x => x.id !== id); if (S.tour && S.tour.done) syncArchive(); }
+// платежи только тех, кто есть в списке участников фонда (без «осиротевших» от удалённых игроков)
+function fundPays() { const ids = new Set(fundPlayers()); return S.pays.filter(x => ids.has(x.pid)); }
 function fundSummary() {
   const by = fundPlayers().map(pid => { const o = paidOf(pid); return { name: nameOf(pid), amount: o.total, entry: o.entry, rebuys: o.rebuys }; }).filter(r => r.amount);
-  return { cur: S.fund.cur, total: S.pays.reduce((a, x) => a + x.amount, 0), byPlayer: by.sort((a, b) => b.amount - a.amount) };
+  return { cur: S.fund.cur, total: fundPays().reduce((a, x) => a + x.amount, 0), byPlayer: by.sort((a, b) => b.amount - a.amount) };
 }
 function quickRebuy(pid) {
   const amt = S.fund.rebuy || S.fund.fee;
@@ -1036,7 +1037,7 @@ function renderFund() {
   const m = curMeta();
   document.getElementById("fundSub").textContent = `${fmtDate(m.date || today())}${m.location ? " · " + m.location : ""} · этап: ${stageNow()}`;
   const f = fundSummary(), ids = fundPlayers();
-  const nEntry = S.pays.filter(x => x.kind === "entry").length, nRe = S.pays.filter(x => x.kind === "rebuy").length;
+  const fp = fundPays(), nEntry = fp.filter(x => x.kind === "entry").length, nRe = fp.filter(x => x.kind === "rebuy").length;
   document.getElementById("fundTotal").textContent = money(f.total);
   document.getElementById("fundCounts").textContent = `входных платежей: ${nEntry} · докупок: ${nRe} · не внесли: ${ids.filter(pid => !paidOf(pid).total).length}`;
   const out = S.tour ? new Set(S.tour.out.map(o => o.id)) : new Set();
@@ -1053,7 +1054,7 @@ function renderFund() {
     const b = r.querySelector("button");
     b.onclick = () => b.dataset.act === "re" ? quickRebuy(r.dataset.pid) : openPaySheet(r.dataset.pid);
   });
-  document.getElementById("fundLog").innerHTML = S.pays.length ? S.pays.slice().reverse().map(x => `
+  document.getElementById("fundLog").innerHTML = fp.length ? fp.slice().reverse().map(x => `
     <div class="log"><span class="st">${esc(x.stage)}</span><span>${esc(nameOf(x.pid))} · ${x.kind === "entry" ? "взнос" : "докупка"}</span><span class="am">${money(x.amount)}</span></div>`).join("")
     : `<div class="hint" style="padding:12px">Платежей пока нет.</div>`;
 }
@@ -1244,7 +1245,7 @@ function renderResults() {
   if (!T) return;
   const done = T.done, alive = aliveIds();
   const where = `${fmtDate(T.date || today())}${T.location ? " · " + T.location : ""}`;
-  const ft = S.pays.reduce((a, x) => a + x.amount, 0);
+  const ft = fundSummary().total;
   const where2 = where + (ft ? ` · фонд ${money(ft)}` : "");
   document.getElementById("resSub").textContent = done
     ? `${where2} · завершён · ${T.players.length} игроков · партий: ${S.gameNo}`
