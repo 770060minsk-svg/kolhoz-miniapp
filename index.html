@@ -42,7 +42,22 @@
     width: 100%; background: rgba(0,0,0,.25); color: var(--ivory); border: 1px solid var(--line);
     border-radius: 10px; padding: 11px 12px; font: inherit; outline: none;
   }
-  input[type=text]:focus, textarea:focus { border-color: var(--gold); }
+  input[type=date] {
+    width: 100%; background: rgba(0,0,0,.25); color: var(--ivory); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; font: inherit; outline: none; color-scheme: dark; min-height: 46px;
+  }
+  input[type=text]:focus, textarea:focus, input[type=date]:focus { border-color: var(--gold); }
+  .lbl { font-size: 13px; color: var(--muted); margin: 0 0 4px; font-weight: 600; }
+  .arch { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: rgba(0,0,0,.18); border: 1px solid var(--line); margin-bottom: 6px; font-weight: 500; }
+  .arch .d { font-weight: 700; } .arch .m { font-size: 13px; color: var(--muted); }
+  .arch .w { margin-left: auto; text-align: right; font-size: 14px; }
+  #statsBox { overflow-x: auto; padding: 8px 10px; }
+  table.stats { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.stats td:first-child { overflow-wrap: anywhere; }
+  table.stats th { color: var(--muted); font-weight: 600; font-size: 12px; text-align: center; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  table.stats th:first-child, table.stats td:first-child { text-align: left; }
+  table.stats td { text-align: center; padding: 8px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  table.stats tr:last-child td { border-bottom: 0; }
   textarea { min-height: 120px; resize: vertical; }
   button {
     font: inherit; color: inherit; border: 0; cursor: pointer; border-radius: 10px;
@@ -147,12 +162,21 @@
   .sheet { max-height: 88vh; overflow-y: auto; position: fixed; left: 0; right: 0; bottom: 0; background: var(--felt-2); border-radius: 18px 18px 0 0; padding: 16px 16px calc(20px + var(--safe-b)); z-index: 11; display: none; max-width: 560px; margin: 0 auto; border-top: 1px solid var(--line); }
   .sheet.open, .sheet-bg.open { display: block; }
   .sheet h3 { margin: 0 0 4px; font-size: 17px; }
+  .sheet-x { position: sticky; top: 0; float: right; margin: -6px -6px 0 8px; font-size: 26px; line-height: 1; padding: 4px 10px; color: var(--ivory-dim); }
   .numgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; }
   .numgrid button { padding: 12px 0; }
   .numgrid button.on { background: var(--gold); color: #2a1e05; }
   .empty { text-align: center; color: var(--muted); padding: 28px 8px; }
   .empty .big { font-size: 44px; }
   .hidden { display: none !important; }
+  .undo { position: fixed; left: 12px; right: 12px; bottom: calc(84px + var(--safe-b)); max-width: 536px; margin: 0 auto; z-index: 21;
+    display: none; align-items: center; gap: 10px; background: var(--ivory); color: #1b1b1b; border-radius: 14px; padding: 8px 8px 8px 14px;
+    font-weight: 600; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  .undo.show { display: flex; }
+  .undo span { flex: 1; }
+  .undo button { background: #1b1b1b; color: var(--gold); padding: 9px 14px; }
+  .places .pl.back { cursor: pointer; }
+  .places .pl .ret { font-size: 12px; color: var(--gold); border: 1px solid rgba(224,180,76,.45); border-radius: 999px; padding: 3px 9px; margin-left: 6px; background: transparent; font-weight: 600; }
   .toast { position: fixed; left: 50%; bottom: calc(90px + var(--safe-b)); transform: translateX(-50%); background: var(--ivory); color: #1b1b1b; padding: 10px 16px; border-radius: 999px; font-weight: 600; font-size: 14px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .toast.show { opacity: 1; }
 </style>
@@ -186,6 +210,14 @@
     <h1>Партия <span id="gameNoH"></span></h1>
     <p class="sub" id="gameSub"></p>
     <div id="tourBanner" class="banner hidden"></div>
+
+    <div class="card" style="margin-bottom:10px">
+      <div class="row">
+        <div style="flex: 0 0 44%"><div class="lbl">Дата турнира</div><input type="date" id="tDate"></div>
+        <div class="grow"><div class="lbl">Место проведения</div><input type="text" id="tLoc" list="locList" placeholder="Клуб, город" autocomplete="off"></div>
+      </div>
+      <datalist id="locList"></datalist>
+    </div>
 
     <div class="card">
       <div class="row" style="justify-content: space-between">
@@ -249,21 +281,27 @@
   <!-- ═══════════ ИТОГИ ═══════════ -->
   <section id="tab-results" class="hidden">
     <h1>Итоги турнира</h1>
-    <div id="resEmpty" class="empty"><div class="big">🏆</div>Турнир начнётся с первой партии.<br>Здесь появятся места выбывших и пьедестал.</div>
+    <div id="resEmpty" class="empty" style="padding:16px 8px"><div class="big">🏆</div>Текущего турнира нет — он начнётся с первой партии.</div>
     <div id="resLive" class="hidden">
       <p class="sub" id="resSub"></p>
       <div id="podium"></div>
       <h2 id="placesH">Места</h2>
       <div class="card places" id="places"></div>
       <div id="resRunBtns" style="margin-top:12px">
+        <p class="hint" style="margin:0 0 8px">Ошибочно отметили вылет — нажмите «вернуть» у игрока в списке мест.</p>
         <button class="ghost wide" id="undoOutBtn">↩️ Вернуть последнего выбывшего</button>
         <button class="danger wide" id="endTourBtn" style="margin-top:8px">🏁 Завершить турнир и расставить места</button>
       </div>
       <div id="resDoneBtns" class="hidden" style="margin-top:12px">
         <button class="primary wide" id="shareResBtn">📤 Итоги в чат</button>
+        <button class="ghost wide" id="reopenBtn" style="margin-top:8px">↩️ Отменить завершение — вернуться к турниру</button>
         <button class="ghost wide" id="newTourBtn" style="margin-top:8px">🆕 Новый турнир</button>
       </div>
     </div>
+    <h2 id="archH">История турниров</h2>
+    <div id="archList"></div>
+    <h2 id="statsH">Игроки за все турниры</h2>
+    <div class="card" id="statsBox"></div>
   </section>
 </main>
 
@@ -277,6 +315,7 @@
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"></div>
+<div class="undo" id="undo"><span id="undoText"></span><button id="undoBtn">Отменить</button></div>
 
 <script>
 "use strict";
@@ -300,20 +339,67 @@ const defaults = () => ({
   history: {},         // "a|b" -> сколько раз a бил перед b
   gameNo: 0,
   timer: null,         // {endsAt, pausedLeft, total, done, warned:[]}
-  tour: null,          // {players:[id], out:[{id, place, game, table, index}], done}
+  tour: null,          // {players:[id], out:[{id, place, game, table, index}], done, date, location}
+  meta: { date: today(), location: "" },  // дата и место следующего/текущего турнира
+  archive: [],         // завершённые турниры: {id, date, location, games, finishedAt, places:[{name, group, place}]}
 });
+function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function fmtDate(iso) { try { return new Date(iso + "T00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } }
 let S = load();
 function load() {
   try { return Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return defaults(); }
 }
 function save() {
   localStorage.setItem(KEY, JSON.stringify(S));
-  // копия в облако Telegram — переживёт переустановку и смену устройства
-  try { tg && tg.CloudStorage && tg.CloudStorage.setItem(KEY, JSON.stringify(S).slice(0, 4000)); } catch (e) {}
+  saveCloud();
 }
-if (tg && tg.CloudStorage && !localStorage.getItem(KEY)) {
-  tg.CloudStorage.getItem(KEY, (err, v) => { if (!err && v) { try { S = Object.assign(defaults(), JSON.parse(v)); renderAll(); } catch (e) {} } });
+
+/* Облако Telegram (CloudStorage): привязано к аккаунту организатора и боту,
+   переживает очистку телефона и открывается с другого устройства.
+   Ограничение — 4096 символов на ключ, поэтому состояние режется на части,
+   а каждый завершённый турнир лежит в своём ключе a_<id>. */
+const CS = tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") ? tg.CloudStorage : null;
+const CHUNK = 3500;
+const cloudSent = {};
+let cloudT = null;
+function cloudSet(k, v) { if (cloudSent[k] === v) return; cloudSent[k] = v; try { CS.setItem(k, v, err => { if (err) delete cloudSent[k]; }); } catch (e) { delete cloudSent[k]; } }
+function saveCloud() {
+  if (!CS) return;
+  clearTimeout(cloudT);
+  cloudT = setTimeout(() => {
+    const rest = Object.assign({}, S); delete rest.archive; delete rest.history;  // история пар — только локально
+    const js = JSON.stringify(rest), n = Math.ceil(js.length / CHUNK);
+    for (let i = 0; i < n; i++) cloudSet("s" + i, js.slice(i * CHUNK, (i + 1) * CHUNK));
+    cloudSet("sn", String(n));
+    for (const a of S.archive) cloudSet("a_" + a.id, JSON.stringify(a));
+    cloudSet("aidx", JSON.stringify(S.archive.map(a => a.id)));
+  }, 700);
 }
+function loadCloud() {
+  if (!CS) return;
+  CS.getItems(["sn", "aidx"], (err, v) => {
+    if (err || !v) return;
+    const fresh = !localStorage.getItem(KEY);
+    const n = +v.sn || 0;
+    const restoreArchive = () => {
+      let ids = []; try { ids = JSON.parse(v.aidx || "[]"); } catch (e) {}
+      const missing = ids.filter(id => !S.archive.some(a => a.id === id));
+      if (!missing.length) return;
+      CS.getItems(missing.map(id => "a_" + id), (e2, items) => {
+        if (e2 || !items) return;
+        for (const id of missing) { try { const a = JSON.parse(items["a_" + id]); if (a && a.id) S.archive.push(a); } catch (e) {} }
+        sortArchive(); localStorage.setItem(KEY, JSON.stringify(S)); renderAll();
+      });
+    };
+    if (fresh && n) {
+      CS.getItems(Array.from({ length: n }, (_, i) => "s" + i), (e2, parts) => {
+        if (!e2 && parts) { try { S = Object.assign(defaults(), JSON.parse(Array.from({ length: n }, (_, i) => parts["s" + i] || "").join(""))); } catch (e) {} }
+        restoreArchive(); localStorage.setItem(KEY, JSON.stringify(S)); renderAll();
+      });
+    } else restoreArchive();
+  });
+}
+function sortArchive() { S.archive.sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.finishedAt || 0) - (a.finishedAt || 0)); }
 
 const byId = (id) => S.roster.find(p => p.id === id);
 const nameOf = (id) => (byId(id) || {}).name || "?";
@@ -490,7 +576,20 @@ function setBanner(id) {
   const el = document.getElementById(id), t = tourBannerText();
   el.classList.toggle("hidden", !t); el.classList.toggle("final", isFinal()); el.textContent = t;
 }
+function curMeta() { return tourOn() || (S.tour && S.tour.done) ? S.tour : S.meta; }
+document.getElementById("tDate").addEventListener("change", e => { const m = curMeta(); m.date = e.target.value; if (S.tour && S.tour.done) syncArchive(); save(); });
+document.getElementById("tLoc").addEventListener("input", e => { const m = curMeta(); m.location = e.target.value; if (S.tour && S.tour.done) syncArchive(); save(); });
+function renderMeta() {
+  const m = curMeta();
+  if (!m.date) m.date = today();
+  const d = document.getElementById("tDate"), l = document.getElementById("tLoc");
+  if (document.activeElement !== d) d.value = m.date;
+  if (document.activeElement !== l) l.value = m.location || "";
+  const locs = [...new Set(S.archive.map(a => a.location).filter(Boolean))];
+  document.getElementById("locList").innerHTML = locs.map(x => `<option value="${esc(x)}">`).join("");
+}
 function renderGame() {
+  renderMeta();
   setBanner("tourBanner");
   const n = aliveIds().length;
   S.tables = Math.min(S.tables, maxTables());
@@ -535,7 +634,9 @@ function openForaSheet(a, b) {
   });
 }
 function shareText() {
-  let t = `🎱 Колхоз · ${isFinal() ? "ФИНАЛ" : "партия №" + (S.gameNo || 1)}` + (S.minutes ? ` · ${S.minutes} мин` : "") + "\nРасстановка:\n";
+  const m = curMeta();
+  let t = `🎱 Колхоз · ${isFinal() ? "ФИНАЛ" : "партия №" + (S.gameNo || 1)}` + (S.minutes ? ` · ${S.minutes} мин` : "") +
+    `\n${fmtDate(m.date || today())}${m.location ? " · " + m.location : ""}\nРасстановка:\n`;
   S.seating.forEach((order, ti) => {
     t += `\nСтол ${ti + 1}:\n`;
     order.forEach((id, i) => {
@@ -572,18 +673,61 @@ function eliminate(id) {
   haptic("warning");
   const left = aliveIds();
   if (left.length === 1) {
-    S.tour.out.push({ id: left[0], place: 1, game: S.gameNo, table: -1, index: -1 });
+    S.tour.out.push({ id: left[0], place: 1, game: S.gameNo, table: -1, index: -1, fin: true });
     finishTour();
+    undoBar(`${nameOf(id)} — ${n} место. Турнир завершён`, () => returnPlayer(id));
     return;
   }
   if (left.length === 2) {
-    toast(`🏆 Финал: ${left.map(nameOf).join(" — ")}`);
     if (!(S.timer && !S.timer.done)) S.seating = [left.slice()];  // между партиями сразу ставим финал
-  } else toast(`${nameOf(id)} — ${n} место`);
+    undoBar(`${nameOf(id)} — ${n} место. Финал: ${left.map(nameOf).join(" — ")}`, () => returnPlayer(id));
+  } else undoBar(`${nameOf(id)} — ${n} место`, () => returnPlayer(id));
   save(); renderAll();
 }
+
+// Вернуть выбывшего (ошибочное нажатие). Места тех, кто вылетел после него, сдвигаются на одно вниз.
+function returnPlayer(id) {
+  if (!S.tour) return;
+  if (S.tour.done) reopenTour(true);
+  const k = S.tour.out.findIndex(o => o.id === id);
+  if (k < 0) return;
+  const o = S.tour.out[k];
+  S.tour.out.splice(k, 1);
+  for (let i = k; i < S.tour.out.length; i++) S.tour.out[i].place += 1;
+  if (o.table >= 0 && S.seating[o.table]) S.seating[o.table].splice(Math.min(o.index, S.seating[o.table].length), 0, id);
+  else if (S.seating.length) S.seating[0].push(id);
+  else S.seating = [aliveIds()];
+  haptic("success"); toast(`${nameOf(id)} снова в игре`);
+  save(); renderAll();
+}
+// Отменить завершение: убрать турнир из истории и вернуть оставшихся в игру
+function reopenTour(silent) {
+  const T = S.tour; if (!T || !T.done) return;
+  S.archive = S.archive.filter(a => a.id !== T.archiveId);
+  if (CS && T.archiveId) { try { CS.removeItem("a_" + T.archiveId); delete cloudSent["a_" + T.archiveId]; } catch (e) {} }
+  T.out = T.out.filter(o => !o.fin);
+  T.done = false; T.archiveId = null;
+  if (!S.seating.length) S.seating = [aliveIds()];
+  if (!silent) { haptic("success"); toast("Турнир снова идёт"); save(); showTab("game"); }
+}
+document.getElementById("reopenBtn").onclick = () => confirmBox("Отменить завершение турнира? Он уберётся из истории, оставшиеся вернутся в игру.", () => reopenTour(false));
+let undoT, undoFn;
+function undoBar(text, fn) {
+  undoFn = fn;
+  document.getElementById("toast").classList.remove("show");
+  document.getElementById("undoText").textContent = text;
+  document.getElementById("undo").classList.add("show");
+  clearTimeout(undoT); undoT = setTimeout(() => document.getElementById("undo").classList.remove("show"), 6000);
+}
+document.getElementById("undoBtn").onclick = () => {
+  document.getElementById("undo").classList.remove("show"); clearTimeout(undoT);
+  if (undoFn) { const f = undoFn; undoFn = null; f(); }
+};
 function finishTour() {
   S.tour.done = true;
+  S.tour.archiveId = uid();
+  S.archive.unshift(archiveEntry());
+  sortArchive();
   if (S.timer && !S.timer.done) { S.timer.done = true; S.timer.endsAt = null; S.timer.pausedLeft = null; }
   S.timer = null; S.seating = [];
   save(); haptic("success"); beep(2); showTab("results");
@@ -591,13 +735,7 @@ function finishTour() {
 document.getElementById("undoOutBtn").onclick = () => {
   if (!tourOn() || !S.tour.out.length) return;
   const o = S.tour.out[S.tour.out.length - 1];
-  confirmBox(`Вернуть ${nameOf(o.id)} в турнир?`, () => {
-    S.tour.out.pop();
-    // возвращаем на прежнее место в очереди, если тот стол ещё есть
-    if (o.table >= 0 && S.seating[o.table]) S.seating[o.table].splice(Math.min(o.index, S.seating[o.table].length), 0, o.id);
-    else if (S.seating.length) S.seating[0].push(o.id);
-    save(); renderAll();
-  });
+  confirmBox(`Вернуть ${nameOf(o.id)} в турнир?`, () => returnPlayer(o.id));
 };
 document.getElementById("endTourBtn").onclick = () => {
   const left = aliveIds(), picked = [];
@@ -617,37 +755,102 @@ document.getElementById("endTourBtn").onclick = () => {
     <button class="primary wide" id="pickOk" disabled>🏆 Сохранить места</button>`, el => {
     draw_(el);
     el.querySelector("#pickOk").onclick = () => {
-      picked.forEach((id, i) => S.tour.out.push({ id, place: i + 1, game: S.gameNo, table: -1, index: -1 }));
+      picked.forEach((id, i) => S.tour.out.push({ id, place: i + 1, game: S.gameNo, table: -1, index: -1, fin: true }));
       closeSheet(); finishTour();
     };
   });
 };
-document.getElementById("newTourBtn").onclick = () => confirmBox("Начать новый турнир? Итоги этого исчезнут.", () => {
+document.getElementById("newTourBtn").onclick = () => confirmBox("Начать новый турнир? Итоги этого уже сохранены в истории.", () => {
+  S.meta = { date: today(), location: S.tour.location || S.meta.location || "" };
   S.tour = null; S.seating = []; S.timer = null; S.gameNo = 0; save(); showTab("game");
 });
+function archiveEntry() {
+  const T = S.tour;
+  return {
+    id: T.archiveId, date: T.date || today(), location: T.location || "", games: S.gameNo, finishedAt: Date.now(),
+    places: T.out.slice().sort((a, b) => a.place - b.place).map(o => ({ name: nameOf(o.id), group: groupOf(o.id), place: o.place })),
+  };
+}
+function syncArchive() {  // правка даты/места уже завершённого турнира
+  const a = S.archive.find(x => x.id === S.tour.archiveId);
+  if (a) { a.date = S.tour.date; a.location = S.tour.location; sortArchive(); }
+}
 function placesSorted() { return S.tour.out.slice().sort((a, b) => a.place - b.place); }
 const MEDAL = { 1: "🥇", 2: "🥈", 3: "🥉" };
-function resultsText() {
-  let t = `🏆 Колхоз — итоги турнира\n${S.tour.players.length} игроков, партий: ${S.gameNo}\n\n`;
-  for (const o of placesSorted()) t += `${MEDAL[o.place] || o.place + "."} ${nameOf(o.id)}\n`;
+function archText(a) {
+  let t = `🏆 Колхоз — итоги турнира\n${fmtDate(a.date)}${a.location ? " · " + a.location : ""}\n${a.places.length} игроков, партий: ${a.games}\n\n`;
+  for (const o of a.places) t += `${MEDAL[o.place] || o.place + "."} ${o.name}\n`;
   return t.trim();
 }
+function resultsText() { const a = S.archive.find(x => x.id === S.tour.archiveId); return archText(a || archiveEntry()); }
 document.getElementById("shareResBtn").onclick = () => share(resultsText());
+
+function renderArchive() {
+  const list = document.getElementById("archList");
+  document.getElementById("archH").textContent = `История турниров` + (S.archive.length ? ` — ${S.archive.length}` : "");
+  list.innerHTML = S.archive.length ? S.archive.map(a => {
+    const w = a.places.find(p => p.place === 1);
+    return `<button class="arch" data-id="${a.id}">
+      <div><div class="d">${esc(fmtDate(a.date))}</div><div class="m">${esc(a.location || "место не указано")} · ${a.places.length} игр.</div></div>
+      <div class="w">🥇 ${esc(w ? w.name : "—")}</div></button>`;
+  }).join("") : `<div class="hint">Завершённые турниры будут сохраняться здесь — с датой, местом и всеми местами.</div>`;
+  list.querySelectorAll(".arch").forEach(b => b.onclick = () => openArchive(b.dataset.id));
+
+  // статистика по игрокам за все турниры (по имени)
+  const st = {};
+  for (const a of S.archive) for (const p of a.places) {
+    const k = p.name.trim().toLowerCase();
+    const r = st[k] || (st[k] = { name: p.name, n: 0, m: [0, 0, 0, 0], best: 99, sum: 0 });
+    r.n++; r.sum += p.place; r.best = Math.min(r.best, p.place); if (p.place <= 3) r.m[p.place]++;
+  }
+  const rows = Object.values(st).sort((a, b) => b.m[1] - a.m[1] || b.m[2] - a.m[2] || b.m[3] - a.m[3] || a.sum / a.n - b.sum / b.n);
+  document.getElementById("statsH").classList.toggle("hidden", !rows.length);
+  document.getElementById("statsBox").classList.toggle("hidden", !rows.length);
+  document.getElementById("statsBox").innerHTML = `<table class="stats"><tr><th>Игрок</th><th>Турн.</th><th>🥇</th><th>🥈</th><th>🥉</th><th>Лучш.</th><th>Ср.</th></tr>${
+    rows.map(r => `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${r.m[1] || ""}</td><td>${r.m[2] || ""}</td><td>${r.m[3] || ""}</td><td>${r.best}</td><td>${(r.sum / r.n).toFixed(1)}</td></tr>`).join("")}</table>`;
+}
+function openArchive(id) {
+  const a = S.archive.find(x => x.id === id); if (!a) return;
+  sheet(`<h3>${esc(fmtDate(a.date))}</h3><p class="sub">${esc(a.location || "место не указано")} · ${a.places.length} игроков · партий: ${a.games}</p>
+    <div class="card places" style="margin:10px 0">${a.places.map(o => `<div class="pl"><span class="pn">${MEDAL[o.place] || o.place}</span><span class="name">${esc(o.name)}</span>${o.group ? `<span class="ball sm" data-g="${o.group}">${o.group}</span>` : ""}</div>`).join("")}</div>
+    <div class="row"><div style="flex:0 0 44%"><div class="lbl">Дата</div><input type="date" id="aDate" value="${esc(a.date)}"></div>
+    <div class="grow"><div class="lbl">Место</div><input type="text" id="aLoc" list="locList" value="${esc(a.location || "")}"></div></div>
+    <div class="btns" style="margin-top:10px"><button class="primary" id="aShare">📤 В чат</button><button class="ghost" id="aSave">Сохранить</button></div>
+    <button class="danger wide" id="aDel" style="margin-top:10px">Удалить из истории</button>`, el => {
+    el.querySelector("#aShare").onclick = () => share(archText(a));
+    el.querySelector("#aSave").onclick = () => {
+      a.date = el.querySelector("#aDate").value || a.date; a.location = el.querySelector("#aLoc").value.trim();
+      if (S.tour && S.tour.archiveId === a.id) { S.tour.date = a.date; S.tour.location = a.location; }
+      sortArchive(); save(); closeSheet(); renderAll(); toast("Сохранено");
+    };
+    el.querySelector("#aDel").onclick = () => confirmBox("Удалить этот турнир из истории?", () => {
+      S.archive = S.archive.filter(x => x !== a);
+      if (CS) { try { CS.removeItem("a_" + a.id); delete cloudSent["a_" + a.id]; } catch (e) {} }
+      save(); closeSheet(); renderAll();
+    });
+  });
+}
 function renderResults() {
+  renderArchive();
   const T = S.tour;
   document.getElementById("resEmpty").classList.toggle("hidden", !!T);
   document.getElementById("resLive").classList.toggle("hidden", !T);
   if (!T) return;
   const done = T.done, alive = aliveIds();
+  const where = `${fmtDate(T.date || today())}${T.location ? " · " + T.location : ""}`;
   document.getElementById("resSub").textContent = done
-    ? `Турнир завершён · ${T.players.length} игроков · партий: ${S.gameNo}`
-    : `Идёт турнир · в игре ${alive.length} из ${T.players.length}`;
+    ? `${where} · завершён · ${T.players.length} игроков · партий: ${S.gameNo}`
+    : `${where} · идёт турнир · в игре ${alive.length} из ${T.players.length}`;
   const by = (pl) => (T.out.find(o => o.place === pl) || {}).id;
   document.getElementById("podium").innerHTML = done ? `<div class="podium">${[2, 1, 3].map(pl => by(pl) ? `
     <div class="pod p${pl}"><div class="medal">${MEDAL[pl]}</div><div class="who">${esc(nameOf(by(pl)))}</div><div class="step">${pl}</div></div>` : "<div></div>").join("")}</div>` : "";
   const rows = (done ? [] : alive.map(id => `<div class="pl alive"><span class="pn">—</span><span class="name">${esc(nameOf(id))}</span><span class="hint" style="margin:0">в игре</span></div>`))
-    .concat(placesSorted().map(o => `<div class="pl"><span class="pn">${MEDAL[o.place] || o.place}</span><span class="name">${esc(nameOf(o.id))}</span><span class="hint" style="margin:0">${o.place === 1 ? "победитель" : "партия " + o.game}</span></div>`));
+    .concat(placesSorted().map(o => `<div class="pl"><span class="pn">${MEDAL[o.place] || o.place}</span><span class="name">${esc(nameOf(o.id))}</span><span class="hint" style="margin:0">${o.place === 1 ? "победитель" : "партия " + o.game}</span>${o.fin ? "" : `<button class="ret" data-ret="${o.id}">вернуть</button>`}</div>`));
   document.getElementById("places").innerHTML = rows.join("") || `<div class="hint">Пока никто не выбыл</div>`;
+  document.querySelectorAll("#places .ret").forEach(b => b.onclick = () => {
+    const id = b.dataset.ret;
+    confirmBox(`Вернуть ${nameOf(id)} в игру?` + (S.tour.done ? " Завершение турнира отменится." : ""), () => returnPlayer(id));
+  });
   document.getElementById("resRunBtns").classList.toggle("hidden", done);
   document.getElementById("resDoneBtns").classList.toggle("hidden", !done);
   document.getElementById("undoOutBtn").disabled = !T.out.length;
@@ -657,7 +860,7 @@ function renderResults() {
 function startGame() {
   if (S.timer && !S.timer.done) { showTab("timer"); return; }
   if (!tourOn()) {  // первая партия — фиксируем участников турнира
-    S.tour = { players: S.seating.flat(), out: [], done: false };
+    S.tour = { players: S.seating.flat(), out: [], done: false, date: S.meta.date || today(), location: S.meta.location || "" };
     S.gameNo = 0;
   }
   S.gameNo += 1;
@@ -742,7 +945,8 @@ function beep(times) {
 
 /* ───────────── мелочи UI ───────────── */
 function sheet(html, bind) {
-  const el = document.getElementById("sheet"); el.innerHTML = html;
+  const el = document.getElementById("sheet"); el.innerHTML = `<button class="x sheet-x" aria-label="Закрыть">×</button>` + html;
+  el.querySelector(".sheet-x").onclick = closeSheet;
   el.classList.add("open"); document.getElementById("sheetBg").classList.add("open"); bind && bind(el);
 }
 function closeSheet() { document.getElementById("sheet").classList.remove("open"); document.getElementById("sheetBg").classList.remove("open"); }
@@ -752,9 +956,10 @@ function confirmBox(text, ok) {
   else if (confirm(text)) ok();
 }
 let toastT;
-function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200); }
+function toast(t) { if (document.getElementById("undo").classList.contains("show")) return; const el = document.getElementById("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200); }
 
 function renderAll() { if (tab === "players") renderPlayers(); if (tab === "game") renderGame(); if (tab === "timer") renderTimer(); if (tab === "results") renderResults(); }
+loadCloud();
 if (S.timer && !S.timer.done) showTab("timer"); else showTab(S.roster.length ? "game" : "players");
 </script>
 </body>
