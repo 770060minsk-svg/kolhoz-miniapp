@@ -236,7 +236,10 @@
         <div class="row" style="margin-top:12px">
           <div class="grow"><div class="lbl">Входной платёж</div><input class="num" type="number" inputmode="numeric" min="0" id="hFee" placeholder="0"></div>
           <div class="grow"><div class="lbl">Докупка</div><input class="num" type="number" inputmode="numeric" min="0" id="hRebuy" placeholder="0"></div>
-          <div class="grow"><div class="lbl">Аддон</div><input class="num" type="number" inputmode="numeric" min="0" id="hAddon" placeholder="0"></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <div class="grow"><div class="lbl">Аддон</div><input class="num" type="number" inputmode="numeric" min="0" id="hAddon" placeholder="= взнос"></div>
+          <div class="grow"><div class="lbl">Аддон x2</div><input class="num" type="number" inputmode="numeric" min="0" id="hAddon2" placeholder="= 2 аддона"></div>
         </div>
         <div class="lbl" style="margin-top:12px">Валюта</div>
         <div class="chips" id="hCur"></div>
@@ -372,9 +375,12 @@
       <div class="row">
         <div class="grow"><div class="lbl">Входной платёж</div><input class="num" type="number" inputmode="numeric" min="0" id="feeIn"></div>
         <div class="grow"><div class="lbl">Докупка</div><input class="num" type="number" inputmode="numeric" min="0" id="rebuyIn"></div>
-        <div class="grow"><div class="lbl">Аддон</div><input class="num" type="number" inputmode="numeric" min="0" id="addonIn"></div>
       </div>
-      <p class="hint" style="margin:6px 0 0">Аддон x2 — двойная сумма аддона.</p>
+      <div class="row" style="margin-top:12px">
+        <div class="grow"><div class="lbl">Аддон</div><input class="num" type="number" inputmode="numeric" min="0" id="addonIn"></div>
+        <div class="grow"><div class="lbl">Аддон x2</div><input class="num" type="number" inputmode="numeric" min="0" id="addon2In"></div>
+      </div>
+      <p class="hint" style="margin:6px 0 0">Если не заполнять: аддон = входной платёж, аддон x2 = два аддона.</p>
       <div class="lbl" style="margin-top:12px">Валюта</div>
       <div class="chips" id="curChips"></div>
     </div>
@@ -450,13 +456,13 @@ const defaults = () => ({
   timer: null,         // {endsAt, pausedLeft, total, done, warned:[]}
   tour: null,          // {players:[id], out:[{id, place, game, table, index}], done, date, location}
   meta: { date: today(), location: "" },  // дата и место следующего/текущего турнира
-  fund: { fee: 0, rebuy: 0, addon: 0, cur: "₽" },   // суммы по умолчанию и валюта
+  fund: { fee: 0, rebuy: 0, addon: 0, addon2: 0, cur: "₽" },   // суммы по умолчанию и валюта
   pays: [],            // платежи текущего турнира: {id, pid, amount, kind:"entry"|"rebuy"|"addon"|"addon2", stage, ts}
   archive: [],         // завершённые турниры: {id, date, location, games, finishedAt, places:[{name, group, place}]}
 });
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function fmtDate(iso) { try { return new Date(iso + "T00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } }
-const APP_V = "2026.12.09-12";
+const APP_V = "2026.12.09-13";
 // Telegram и GitHub Pages кэшируют страницу: проверяем свежую версию и перезагружаемся, если она новее
 (function checkUpdate() {
   if (location.protocol === "file:") return;
@@ -820,11 +826,11 @@ function tourTitle(m) { return m.name || "Колхоз · " + fmtDate(m.date || 
 let editing = false, draft = null;
 function newDraft() {
   return { name: "", date: today(), location: S.meta.location || (S.archive[0] && S.archive[0].location) || "",
-           fee: S.fund.fee || 0, rebuy: S.fund.rebuy || 0, addon: S.fund.addon || 0, cur: S.fund.cur || "₽", minutes: S.minutes };
+           fee: S.fund.fee || 0, rebuy: S.fund.rebuy || 0, addon: S.fund.addon || 0, addon2: S.fund.addon2 || 0, cur: S.fund.cur || "₽", minutes: S.minutes };
 }
 function editDraft() {
   const m = curMeta();
-  return { name: m.name || "", date: m.date || today(), location: m.location || "", fee: S.fund.fee, rebuy: S.fund.rebuy, addon: S.fund.addon || 0, cur: S.fund.cur, minutes: S.minutes };
+  return { name: m.name || "", date: m.date || today(), location: m.location || "", fee: S.fund.fee, rebuy: S.fund.rebuy, addon: S.fund.addon || 0, addon2: S.fund.addon2 || 0, cur: S.fund.cur, minutes: S.minutes };
 }
 function renderForm() {
   const d = draft || (draft = editing ? editDraft() : newDraft());
@@ -833,7 +839,7 @@ function renderForm() {
   document.getElementById("createBtn").textContent = editing ? "Сохранить" : "🎱 Создать турнир";
   document.getElementById("cancelEditBtn").classList.toggle("hidden", !editing);
   const set = (id, v) => { const el = document.getElementById(id); if (document.activeElement !== el) el.value = v; };
-  set("hName", d.name); set("hDate", d.date); set("hLoc", d.location); set("hFee", d.fee || ""); set("hRebuy", d.rebuy || ""); set("hAddon", d.addon || "");
+  set("hName", d.name); set("hDate", d.date); set("hLoc", d.location); set("hFee", d.fee || ""); set("hRebuy", d.rebuy || ""); set("hAddon", d.addon || ""); set("hAddon2", d.addon2 || "");
   document.getElementById("hCur").innerHTML = CURS.map(c => `<button class="chip ${d.cur === c ? "on" : ""}" data-c="${c}">${c}</button>`).join("");
   document.querySelectorAll("#hCur .chip").forEach(c => c.onclick = () => { d.cur = c.dataset.c; haptic("tap"); renderForm(); });
   document.getElementById("hMin").innerHTML = MINUTES.map(m => `<button class="chip ${d.minutes === m ? "on" : ""}" data-m="${m}">${m ? m : "без таймера"}</button>`).join("");
@@ -842,12 +848,12 @@ function renderForm() {
   document.getElementById("locList").innerHTML = locs.map(x => `<option value="${esc(x)}">`).join("");
 }
 [["hName", "name"], ["hDate", "date"], ["hLoc", "location"]].forEach(([id, k]) => document.getElementById(id).addEventListener("input", e => { if (draft) draft[k] = e.target.value; }));
-[["hFee", "fee"], ["hRebuy", "rebuy"], ["hAddon", "addon"]].forEach(([id, k]) => document.getElementById(id).addEventListener("input", e => { if (draft) draft[k] = Math.max(0, Math.round(+e.target.value || 0)); }));
+[["hFee", "fee"], ["hRebuy", "rebuy"], ["hAddon", "addon"], ["hAddon2", "addon2"]].forEach(([id, k]) => document.getElementById(id).addEventListener("input", e => { if (draft) draft[k] = Math.max(0, Math.round(+e.target.value || 0)); }));
 document.getElementById("createBtn").onclick = () => {
   const d = draft; if (!d) return;
   d.name = d.name.trim(); d.location = d.location.trim();
   if (!d.date) { toast("Укажите дату"); return; }
-  S.fund.fee = d.fee; S.fund.rebuy = d.rebuy; S.fund.addon = d.addon || 0; S.fund.cur = d.cur; S.minutes = d.minutes;
+  S.fund.fee = d.fee; S.fund.rebuy = d.rebuy; S.fund.addon = d.addon || 0; S.fund.addon2 = d.addon2 || 0; S.fund.cur = d.cur; S.minutes = d.minutes;
   if (editing) {
     const m = curMeta(); m.name = d.name; m.date = d.date; m.location = d.location;
     if (m !== S.meta) Object.assign(S.meta, { name: d.name, date: d.date, location: d.location });
@@ -883,7 +889,7 @@ function renderHome() {
   const m = curMeta(), T = S.tour;
   document.getElementById("homeTitle").textContent = tourTitle(m);
   document.getElementById("homeSub").textContent = [fmtDate(m.date || today()), m.location || "место не указано",
-    S.fund.fee ? `взнос ${money(S.fund.fee)}` : "", S.fund.rebuy ? `докупка ${money(S.fund.rebuy)}` : "", S.fund.addon ? `аддон ${money(S.fund.addon)}` : "", S.minutes ? `${S.minutes} мин на партию` : "без таймера"].filter(Boolean).join(" · ");
+    S.fund.fee ? `взнос ${money(S.fund.fee)}` : "", S.fund.rebuy ? `докупка ${money(S.fund.rebuy)}` : "", addonAmt() ? `аддон ${money(addonAmt())} / x2 ${money(addon2Amt())}` : "", S.minutes ? `${S.minutes} мин на партию` : "без таймера"].filter(Boolean).join(" · ");
   const reg = T ? T.players.length : active().length;
   const paid = fundPlayers().filter(pid => paidOf(pid).total).length;
   const total = fundSummary().total;
@@ -989,7 +995,9 @@ function paidOf(pid) {
   return { list: ps, total: ps.reduce((a, x) => a + x.amount, 0), entry: ps.some(x => x.kind === "entry"), rebuys: cnt("rebuy"), addons: cnt("addon"), addons2: cnt("addon2") };
 }
 const KIND = { entry: "взнос", rebuy: "докупка", addon: "аддон", addon2: "аддон x2" };
-function kindAmt(k) { return k === "entry" ? S.fund.fee : k === "rebuy" ? (S.fund.rebuy || S.fund.fee) : k === "addon" ? S.fund.addon : k === "addon2" ? 2 * (S.fund.addon || 0) : 0; }
+const addonAmt = () => S.fund.addon || S.fund.fee || 0;          // аддон — обычно равен взносу
+const addon2Amt = () => S.fund.addon2 || 2 * addonAmt();          // двойной аддон
+function kindAmt(k) { return k === "entry" ? S.fund.fee : k === "rebuy" ? (S.fund.rebuy || S.fund.fee) : k === "addon" ? addonAmt() : k === "addon2" ? addon2Amt() : 0; }
 // «докупок: 2 · аддон · аддон x2» — для строк фонда, архива и текста
 function extrasTxt(r) {
   const n = (v, one) => v ? (v > 1 ? `${one}: ${v}` : one) : "";
@@ -1048,7 +1056,11 @@ function openPaySheet(pid, kindPick) {
 const CURS = ["₽", "฿", "$", "€"];
 document.getElementById("feeIn").addEventListener("input", e => { S.fund.fee = Math.max(0, Math.round(+e.target.value || 0)); save(); });
 document.getElementById("rebuyIn").addEventListener("input", e => { S.fund.rebuy = Math.max(0, Math.round(+e.target.value || 0)); save(); });
-document.getElementById("addonIn").addEventListener("input", e => { S.fund.addon = Math.max(0, Math.round(+e.target.value || 0)); save(); });
+document.getElementById("addonIn").addEventListener("input", e => { S.fund.addon = Math.max(0, Math.round(+e.target.value || 0)); save(); fundPh(); });
+document.getElementById("addon2In").addEventListener("input", e => { S.fund.addon2 = Math.max(0, Math.round(+e.target.value || 0)); save(); fundPh(); });
+document.getElementById("feeIn").addEventListener("input", () => fundPh());
+// подсказки в пустых полях: какая сумма возьмётся сама
+function fundPh() { document.getElementById("addonIn").placeholder = addonAmt() ? String(addonAmt()) : "= взнос"; document.getElementById("addon2In").placeholder = addonAmt() ? String((S.fund.addon || S.fund.fee || 0) * 2) : "= 2 аддона"; }
 function fundText() {
   const f = fundSummary(), m = curMeta();
   let t = `💰 Колхоз — фонд турнира\n${fmtDate(m.date || today())}${m.location ? " · " + m.location : ""}\nИтого: ${money(f.total)}\n\n`;
@@ -1063,6 +1075,8 @@ function renderFund() {
   if (document.activeElement !== fee) fee.value = S.fund.fee || "";
   if (document.activeElement !== rb) rb.value = S.fund.rebuy || "";
   const ad = document.getElementById("addonIn"); if (document.activeElement !== ad) ad.value = S.fund.addon || "";
+  const ad2 = document.getElementById("addon2In"); if (document.activeElement !== ad2) ad2.value = S.fund.addon2 || "";
+  fundPh();
   document.getElementById("curChips").innerHTML = CURS.map(c => `<button class="chip ${S.fund.cur === c ? "on" : ""}" data-c="${c}">${c}</button>`).join("");
   document.querySelectorAll("#curChips .chip").forEach(c => c.onclick = () => { S.fund.cur = c.dataset.c; if (S.tour && S.tour.done) syncArchive(); save(); renderFund(); });
   const m = curMeta();
