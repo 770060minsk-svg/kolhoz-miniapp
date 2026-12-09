@@ -18,7 +18,7 @@
     --red: #e0644c;
     --give: #e0b44c;
     --get: #7fd1b0;
-    --g1: #e0644c; --g2: #e0b44c; --g3: #7fd1b0; --g4: #6fa8e8; --g5: #b49be8;
+    --g0: #f4f1e6; --g1: #e0644c; --g2: #e0b44c; --g3: #7fd1b0; --g4: #6fa8e8; --g5: #b49be8;
     --r: 14px;
     --safe-b: env(safe-area-inset-bottom, 0px);
   }
@@ -81,6 +81,7 @@
   }
   .ball.on { filter: none; outline: 2px solid var(--ivory); outline-offset: 2px; }
   .ball.sm { width: 26px; height: 26px; font-size: 12px; filter: none; outline: none; }
+  .ball[data-g="0"] { --c: var(--g0); box-shadow: inset -3px -4px 8px rgba(0,0,0,.35), 0 0 0 2px #1b1b1b inset; }
   .ball[data-g="1"] { --c: var(--g1); } .ball[data-g="2"] { --c: var(--g2); } .ball[data-g="3"] { --c: var(--g3); }
   .ball[data-g="4"] { --c: var(--g4); } .ball[data-g="5"] { --c: var(--g5); }
   .ball[data-g=""] { --c: #555; color: var(--ivory); }
@@ -163,7 +164,7 @@
   .sheet.open, .sheet-bg.open { display: block; }
   .sheet h3 { margin: 0 0 4px; font-size: 17px; }
   .sheet-x { position: sticky; top: 0; float: right; margin: -6px -6px 0 8px; font-size: 26px; line-height: 1; padding: 4px 10px; color: var(--ivory-dim); }
-  .numgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; }
+  .numgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 12px 0; }
   .numgrid button { padding: 12px 0; }
   .numgrid button.on { background: var(--gold); color: #2a1e05; }
   .empty { text-align: center; color: var(--muted); padding: 28px 8px; }
@@ -191,13 +192,13 @@
   .stat4 > div { background: rgba(0,0,0,.18); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
   .stat4 b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
   .stat4 span { font-size: 12px; color: var(--muted); }
-  .step { display: flex; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); }
-  .step:last-child { border-bottom: 0; }
-  .step .num { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; border: 2px solid var(--muted); color: var(--muted); flex: none; }
-  .step.done .num { background: var(--get); border-color: var(--get); color: #0e3b2c; }
-  .step.now .num { border-color: var(--gold); color: var(--gold); }
-  .step .txt { flex: 1; min-width: 0; } .step .txt small { display: block; color: var(--muted); font-size: 12px; }
-  .step button { padding: 8px 12px; font-size: 14px; }
+  #homeSteps .step { display: flex; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+  #homeSteps .step:last-child { border-bottom: 0; }
+  #homeSteps .step .num { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; border: 2px solid var(--muted); color: var(--muted); flex: none; }
+  #homeSteps .step.done .num { background: var(--get); border-color: var(--get); color: #0e3b2c; }
+  #homeSteps .step.now .num { border-color: var(--gold); color: var(--gold); }
+  #homeSteps .step .txt { flex: 1; min-width: 0; } #homeSteps .step .txt small { display: block; color: var(--muted); font-size: 12px; }
+  #homeSteps .step button { padding: 8px 12px; font-size: 14px; }
   .undo { position: fixed; left: 12px; right: 12px; bottom: calc(84px + var(--safe-b)); max-width: 536px; margin: 0 auto; z-index: 21;
     display: none; align-items: center; gap: 10px; background: var(--ivory); color: #1b1b1b; border-radius: 14px; padding: 8px 8px 8px 14px;
     font-weight: 600; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
@@ -259,7 +260,7 @@
   <!-- ═══════════ ИГРОКИ ═══════════ -->
   <section id="tab-players" class="hidden">
     <h1>Регистрация игроков</h1>
-    <p class="sub">Галочка — играет в этом турнире. Группа 1 — сильнейшие, 5 — слабейшие. Рядом — внесённый платёж.</p>
+    <p class="sub">Галочка — играет в этом турнире. Группа 0 — суперсильные, 1 — сильные … 5 — слабейшие. Рядом — внесённый платёж.</p>
 
     <div class="card">
       <input type="text" id="newName" placeholder="Имя игрока" autocomplete="off" enterkeyhint="done">
@@ -304,7 +305,7 @@
 
     <div id="seatingBox" class="hidden">
       <h2>Расстановка — кто после кого бьёт</h2>
-      <p class="hint" style="margin-top:-4px">Очередь идёт по кругу. Фора — разница групп; нажмите на неё, чтобы поправить. «Вылетел» — игрок выбывает из турнира.</p>
+      <p class="hint" style="margin-top:-4px">Очередь идёт по кругу. Фора — разница групп и действует в обе стороны: один даёт, другой получает; нажмите, чтобы поправить. «Вылетел» — игрок выбывает, оставшиеся заново проходят жеребьёвку.</p>
       <div id="seating"></div>
       <div class="btns" style="margin-top:8px">
         <button class="ghost" id="reshuffleBtn">🔀 Перетасовать</button>
@@ -440,6 +441,7 @@ const defaults = () => ({
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function fmtDate(iso) { try { return new Date(iso + "T00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } }
 let S = load();
+if (S.overrides) for (const k of Object.keys(S.overrides)) { const [a, b] = k.split("|"); if (pk(b, a) in S.overrides && S.overrides[pk(b, a)] !== -S.overrides[k]) delete S.overrides[pk(b, a)]; }
 if (S.tour && !S.meta.created) S.meta.created = true;
 function load() {
   try { return Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return defaults(); }
@@ -498,7 +500,10 @@ function sortArchive() { S.archive.sort((a, b) => (b.date || "").localeCompare(a
 
 const byId = (id) => S.roster.find(p => p.id === id);
 const nameOf = (id) => (byId(id) || {}).name || "?";
-const groupOf = (id) => (byId(id) || {}).group || null;
+const GROUPS = [0, 1, 2, 3, 4, 5];  // 0 — суперсильные, 5 — слабейшие
+const hasG = (g) => g !== null && g !== undefined;
+const groupOf = (id) => { const g = (byId(id) || {}).group; return hasG(g) ? g : null; };
+const gTxt = (g) => hasG(g) ? g : "?";
 const active = () => S.roster.filter(p => p.on);
 const tourOn = () => !!(S.tour && !S.tour.done);
 const outIds = () => new Set(S.tour ? S.tour.out.map(o => o.id) : []);
@@ -536,8 +541,18 @@ function draw(ids, tables) {
   return best;
 }
 // Фора a против следующего b: >0 — a даёт b шаров, <0 — получает. Группа 1 перед группой 3 → +2.
-function groupFora(a, b) { const ga = groupOf(a), gb = groupOf(b); return ga && gb ? gb - ga : 0; }
-function foraOf(a, b) { const k = pk(a, b); return k in S.overrides ? [S.overrides[k], true] : [groupFora(a, b), false]; }
+function groupFora(a, b) { const ga = groupOf(a), gb = groupOf(b); return hasG(ga) && hasG(gb) ? gb - ga : 0; }
+// фора в обе стороны: если A даёт B 2 шара, то B получает от A 2 шара — ручная правка тоже действует на обе стороны
+function foraOf(a, b) {
+  const k = pk(a, b), r = pk(b, a);
+  if (k in S.overrides) return [S.overrides[k], true];
+  if (r in S.overrides) return [-S.overrides[r], true];
+  return [groupFora(a, b), false];
+}
+function setFora(a, b, v) {
+  delete S.overrides[pk(b, a)];
+  if (v === null || v === groupFora(a, b)) delete S.overrides[pk(a, b)]; else S.overrides[pk(a, b)] = v;
+}
 function balls(n) { n = Math.abs(n); const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? "шар" : [2, 3, 4].includes(d) && ![12, 13, 14].includes(h) ? "шара" : "шаров"; }
 function foraText(v) { return v > 0 ? `даёт ${v} ${balls(v)}` : v < 0 ? `получает ${-v} ${balls(v)}` : "без форы"; }
 function fmt(sec) { sec = Math.max(0, Math.ceil(sec)); return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"); }
@@ -560,7 +575,7 @@ function showTab(t) {
 /* ───────────── игроки ───────────── */
 let newGroup = null;
 function groupBalls(el, current, onPick) {
-  el.innerHTML = [1, 2, 3, 4, 5].map(g => `<button class="ball ${g === current ? "on" : ""}" data-g="${g}">${g}</button>`).join("");
+  el.innerHTML = GROUPS.map(g => `<button class="ball ${g === current ? "on" : ""}" data-g="${g}">${g}</button>`).join("");
   el.querySelectorAll("button").forEach(b => b.onclick = () => { haptic("tap"); onPick(+b.dataset.g); });
 }
 function renderNewGroup() { groupBalls(document.getElementById("newGroup"), newGroup, g => { newGroup = g; renderNewGroup(); }); }
@@ -568,14 +583,14 @@ function renderNewGroup() { groupBalls(document.getElementById("newGroup"), newG
 function addPlayer(name, group) {
   name = name.trim(); if (!name) return false;
   const ex = S.roster.find(p => p.name.toLowerCase() === name.toLowerCase());
-  if (ex) { ex.on = true; if (group) ex.group = group; return true; }
-  S.roster.push({ id: uid(), name, group: group || null, on: true });
+  if (ex) { ex.on = true; if (hasG(group)) ex.group = group; return true; }
+  S.roster.push({ id: uid(), name, group: hasG(group) ? group : null, on: true });
   return true;
 }
 document.getElementById("addBtn").onclick = () => {
   const inp = document.getElementById("newName");
   if (!inp.value.trim()) { inp.focus(); return; }
-  if (!newGroup) { toast("Выберите группу"); haptic("warning"); return; }
+  if (!hasG(newGroup)) { toast("Выберите группу"); haptic("warning"); return; }
   addPlayer(inp.value, newGroup);
   const p = S.roster.find(x => x.name.toLowerCase() === inp.value.trim().toLowerCase());
   const amt = Math.round(+document.getElementById("newPay").value || 0);
@@ -595,8 +610,8 @@ function renderPlayers() {
   const np = document.getElementById("newPay");
   if (document.activeElement !== np && !np.dataset.touched) np.value = S.fund.fee || "";
   const list = document.getElementById("plist");
-  const sorted = S.roster.slice().sort((a, b) => (b.on - a.on) || ((a.group || 9) - (b.group || 9)) || a.name.localeCompare(b.name, "ru"));
-  const n = active().length, noGroup = active().filter(p => !p.group).length;
+  const sorted = S.roster.slice().sort((a, b) => (b.on - a.on) || ((hasG(a.group) ? a.group : 9) - (hasG(b.group) ? b.group : 9)) || a.name.localeCompare(b.name, "ru"));
+  const n = active().length, noGroup = active().filter(p => !hasG(p.group)).length;
   document.getElementById("countH").textContent = tourOn()
     ? `Идёт турнир: в игре ${aliveIds().length} из ${S.tour.players.length}`
     : `Состав — играют ${n} из ${S.roster.length}` + (noGroup ? ` · без группы: ${noGroup}` : "");
@@ -606,7 +621,7 @@ function renderPlayers() {
       <button class="check ${p.on ? "on" : ""}" data-act="on">${p.on ? "✓" : ""}</button>
       <span class="name">${esc(p.name)}</span>
       ${p.on ? (() => { const t = paidOf(p.id).total; return `<button class="money ${t ? "" : "none"}" data-act="pay">${t ? money(t) : "взнос"}</button>`; })() : ""}
-      <button class="ball sm" data-g="${p.group || ""}" data-act="grp">${p.group || "?"}</button>
+      <button class="ball sm" data-g="${hasG(p.group) ? p.group : ""}" data-act="grp">${gTxt(p.group)}</button>
       <button class="x" data-act="del">×</button>
     </div>`).join("");
   list.querySelectorAll("button").forEach(b => b.onclick = () => {
@@ -618,8 +633,8 @@ function renderPlayers() {
   });
 }
 function openGroupSheet(p) {
-  sheet(`<h3>${esc(p.name)}</h3><p class="sub">Группа игрока (1 — сильнейшие)</p>
-    <div class="row" style="justify-content:space-between; margin:14px 0 6px">${[1,2,3,4,5].map(g => `<button class="ball ${g === p.group ? "on" : ""}" style="width:52px;height:52px;font-size:19px" data-g="${g}">${g}</button>`).join("")}</div>
+  sheet(`<h3>${esc(p.name)}</h3><p class="sub">Группа игрока (0 — суперсильные, 5 — слабейшие)</p>
+    <div class="row" style="justify-content:space-between; margin:14px 0 6px">${GROUPS.map(g => `<button class="ball ${g === p.group ? "on" : ""}" style="width:46px;height:46px;font-size:18px" data-g="${g}">${g}</button>`).join("")}</div>
     <input type="text" id="renameInp" value="${esc(p.name)}" style="margin-top:12px">
     <button class="primary wide" id="renameOk" style="margin-top:10px">Сохранить имя</button>`, el => {
     el.querySelectorAll(".ball").forEach(b => b.onclick = () => { p.group = +b.dataset.g; haptic("success"); save(); closeSheet(); renderAll(); });
@@ -634,7 +649,7 @@ document.getElementById("bulkBtn").onclick = () => {
       let n = 0;
       for (let line of el.querySelector("#bulkTa").value.replace(/,/g, "\n").split("\n")) {
         line = line.replace(/^\s*\d+\s*[.)]\s*/, "").trim(); if (!line) continue;
-        const m = line.match(/^(.*?)[\s\-–—:(]+(?:гр\.?\s*|группа\s*)?([1-5])\)?$/i);
+        const m = line.match(/^(.*?)[\s\-–—:(]+(?:гр\.?\s*|группа\s*)?([0-5])\)?$/i);
         if (m && m[1].trim()) n += addPlayer(m[1], +m[2]); else n += addPlayer(line, null);
       }
       save(); closeSheet(); renderPlayers(); toast(`Добавлено: ${n}`);
@@ -651,7 +666,7 @@ function doDraw() {
   const ids = aliveIds();
   const need = tourOn() ? 2 : MIN_AT_TABLE;  // финал играют вдвоём
   if (ids.length < need) { toast(`Нужно минимум ${need} игрока`); haptic("error"); if (!tourOn()) showTab("players"); return; }
-  const noGroup = ids.filter(id => !groupOf(id));
+  const noGroup = ids.filter(id => !hasG(groupOf(id)));
   if (noGroup.length) { toast(`Нет группы: ${noGroup.map(nameOf).join(", ")}`); haptic("error"); showTab("players"); return; }
   S.tables = Math.min(S.tables, maxTables());
   S.seating = draw(ids, S.tables); haptic("success"); save(); renderGame();
@@ -670,8 +685,8 @@ function seatingHTML(compact) {
       ${order.map((id, i) => {
         const nxt = order[(i + 1) % order.length]; const [v, manual] = foraOf(id, nxt);
         const cls = v > 0 ? "give" : v < 0 ? "get" : "zero";
-        return `<div class="seat"><span class="n">${i + 1}</span><span class="ball sm" data-g="${groupOf(id) || ""}">${groupOf(id) || "?"}</span><span class="name">${esc(nameOf(id))}</span>${canOut ? `<button class="outb" data-out="${id}">вылетел</button>` : ""}</div>
-          ${order.length > 1 ? `<div class="link"><button class="fora ${cls} ${manual ? "manual" : ""}" data-a="${id}" data-b="${nxt}" ${compact ? "disabled style='opacity:1'" : ""}>${foraText(v)} ➜ ${esc(nameOf(nxt))}</button></div>` : ""}`;
+        return `<div class="seat"><span class="n">${i + 1}</span><span class="ball sm" data-g="${hasG(groupOf(id)) ? groupOf(id) : ""}">${gTxt(groupOf(id))}</span><span class="name">${esc(nameOf(id))}</span>${canOut ? `<button class="outb" data-out="${id}">вылетел</button>` : ""}</div>
+          ${order.length > 1 ? `<div class="link"><button class="fora ${cls} ${manual ? "manual" : ""}" data-a="${id}" data-b="${nxt}" ${compact ? "disabled style='opacity:1'" : ""}>${foraText(v)} ⇄ ${esc(nameOf(nxt))} ${foraText(-v)}</button></div>` : ""}`;
       }).join("")}
       ${order.length < MIN_AT_TABLE && !isFinal() ? `<div class="warn">⚠️ ${order.length < 2 ? "Игрок остался один — сделайте новую жеребьёвку" : `Меньше ${MIN_AT_TABLE} игроков за столом`}</div>` : ""}
     </div>`).join("");
@@ -812,16 +827,16 @@ function renderGame() {
 }
 function openForaSheet(a, b) {
   const auto = groupFora(a, b), [cur, manual] = foraOf(a, b);
-  const vals = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
+  const vals = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
   sheet(`<h3>${esc(nameOf(a))} ➜ ${esc(nameOf(b))}</h3>
-    <p class="sub">Сколько шаров ${esc(nameOf(a))} даёт следующему (минус — получает).<br>По группам (${groupOf(a)} → ${groupOf(b)}): <b>${foraText(auto)}</b></p>
+    <p class="sub">Сколько шаров ${esc(nameOf(a))} даёт ${esc(nameOf(b))} (минус — получает). Действует в обе стороны: ${esc(nameOf(b))} получает столько же.<br>По группам (${gTxt(groupOf(a))} → ${gTxt(groupOf(b))}): <b>${foraText(auto)}</b></p>
     <div class="numgrid">${vals.map(v => `<button class="${v === cur ? "on" : ""}" data-v="${v}">${v > 0 ? "+" + v : v}</button>`).join("")}</div>
     <button class="ghost wide" id="foraAuto" ${manual ? "" : "disabled"}>📊 Вернуть по группам</button>`, el => {
     el.querySelectorAll(".numgrid button").forEach(x => x.onclick = () => {
-      const v = +x.dataset.v; if (v === auto) delete S.overrides[pk(a, b)]; else S.overrides[pk(a, b)] = v;
+      setFora(a, b, +x.dataset.v);
       haptic("success"); save(); closeSheet(); renderGame();
     });
-    el.querySelector("#foraAuto").onclick = () => { delete S.overrides[pk(a, b)]; save(); closeSheet(); renderGame(); };
+    el.querySelector("#foraAuto").onclick = () => { setFora(a, b, null); save(); closeSheet(); renderGame(); };
   });
 }
 function shareText() {
@@ -832,7 +847,7 @@ function shareText() {
     t += `\nСтол ${ti + 1}:\n`;
     order.forEach((id, i) => {
       const nxt = order[(i + 1) % order.length]; const [v] = foraOf(id, nxt);
-      t += `${i + 1}. ${nameOf(id)} (гр.${groupOf(id)}) ➜ ${nameOf(nxt)}: ${foraText(v)}\n`;
+      t += `${i + 1}. ${nameOf(id)} (гр.${gTxt(groupOf(id))}) ⇄ ${nameOf(nxt)}: ` + (v ? `${nameOf(v > 0 ? id : nxt)} даёт ${Math.abs(v)} ${balls(v)}, ${nameOf(v > 0 ? nxt : id)} получает` : "без форы") + "\n";
     });
   });
   return t.trim();
@@ -957,22 +972,21 @@ function eliminate(id) {
   const n = aliveIds().length;
   let table = -1, index = -1;
   S.seating.forEach((order, ti) => { const i = order.indexOf(id); if (i >= 0) { table = ti; index = i; } });
-  // убираем из очереди: тот, кто бил перед ним, теперь бьёт следующему — фора пересчитается сама
-  if (table >= 0) S.seating[table].splice(index, 1);
-  S.seating = S.seating.filter(o => o.length);
-  S.tour.out.push({ id, place: n, game: S.gameNo, table, index });
+  const prev = S.seating.map(o => o.slice());
+  S.tour.out.push({ id, place: n, game: S.gameNo, table, index, prev });
   haptic("warning");
   const left = aliveIds();
+  // после вылета — новая жеребьёвка оставшихся (столов не больше, чем позволяет состав)
+  if (left.length > 2) { S.tables = Math.min(S.tables, maxTables()); S.seating = draw(left, S.tables); }
+  else S.seating = left.length ? [left.slice()] : [];
   if (left.length === 1) {
     S.tour.out.push({ id: left[0], place: 1, game: S.gameNo, table: -1, index: -1, fin: true });
     finishTour();
     undoBar(`${nameOf(id)} — ${n} место. Турнир завершён`, () => returnPlayer(id));
     return;
   }
-  if (left.length === 2) {
-    if (!(S.timer && !S.timer.done)) S.seating = [left.slice()];  // между партиями сразу ставим финал
-    undoBar(`${nameOf(id)} — ${n} место. Финал: ${left.map(nameOf).join(" — ")}`, () => returnPlayer(id));
-  } else undoBar(`${nameOf(id)} — ${n} место`, () => returnPlayer(id));
+  if (left.length === 2) undoBar(`${nameOf(id)} — ${n} место. Финал: ${left.map(nameOf).join(" — ")}`, () => returnPlayer(id));
+  else undoBar(`${nameOf(id)} — ${n} место. Новая жеребьёвка`, () => returnPlayer(id));
   save(); renderAll();
 }
 
@@ -985,7 +999,8 @@ function returnPlayer(id) {
   const o = S.tour.out[k];
   S.tour.out.splice(k, 1);
   for (let i = k; i < S.tour.out.length; i++) S.tour.out[i].place += 1;
-  if (o.table >= 0 && S.seating[o.table]) S.seating[o.table].splice(Math.min(o.index, S.seating[o.table].length), 0, id);
+  if (k === S.tour.out.length && o.prev) S.seating = o.prev;  // отменили последний вылет — вернуть прежнюю расстановку
+  else if (o.table >= 0 && S.seating[o.table]) S.seating[o.table].splice(Math.min(o.index, S.seating[o.table].length), 0, id);
   else if (S.seating.length) S.seating[0].push(id);
   else S.seating = [aliveIds()];
   haptic("success"); toast(`${nameOf(id)} снова в игре`);
@@ -1102,7 +1117,7 @@ function renderArchive() {
 function openArchive(id) {
   const a = S.archive.find(x => x.id === id); if (!a) return;
   sheet(`<h3>${esc(fmtDate(a.date))}</h3><p class="sub">${esc(a.location || "место не указано")} · ${a.places.length} игроков · партий: ${a.games}</p>
-    <div class="card places" style="margin:10px 0">${a.places.map(o => `<div class="pl"><span class="pn">${MEDAL[o.place] || o.place}</span><span class="name">${esc(o.name)}</span>${o.group ? `<span class="ball sm" data-g="${o.group}">${o.group}</span>` : ""}</div>`).join("")}</div>
+    <div class="card places" style="margin:10px 0">${a.places.map(o => `<div class="pl"><span class="pn">${MEDAL[o.place] || o.place}</span><span class="name">${esc(o.name)}</span>${hasG(o.group) ? `<span class="ball sm" data-g="${o.group}">${o.group}</span>` : ""}</div>`).join("")}</div>
     ${a.fund && a.fund.total ? `<div class="lbl">Фонд: ${a.fund.total.toLocaleString("ru-RU")} ${esc(a.fund.cur)}</div>
       <div class="card" style="padding:0; margin:4px 0 10px">${a.fund.byPlayer.map(r => `<div class="log"><span>${esc(r.name)}${r.rebuys ? ` · докупок: ${r.rebuys}` : ""}</span><span class="am">${r.amount.toLocaleString("ru-RU")} ${esc(a.fund.cur)}</span></div>`).join("")}</div>` : ""}
     <div class="row"><div style="flex:0 0 44%"><div class="lbl">Дата</div><input type="date" id="aDate" value="${esc(a.date)}"></div>
