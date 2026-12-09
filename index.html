@@ -237,6 +237,7 @@
       </div>
       <button class="primary wide" id="createBtn" style="margin-top:14px">🎱 Создать турнир</button>
       <button class="ghost wide hidden" id="cancelEditBtn" style="margin-top:8px">Отмена</button>
+      <p class="hint" style="text-align:center;margin-top:18px" id="verLbl2"></p>
     </div>
 
     <div id="homeCur" class="hidden">
@@ -248,6 +249,7 @@
       <button class="ghost wide" id="editTourBtn" style="margin-top:14px">✏️ Изменить параметры турнира</button>
       <button class="primary wide hidden" id="homeNewBtn" style="margin-top:8px">🆕 Новый турнир</button>
       <button class="danger wide hidden" id="dropTourBtn" style="margin-top:8px">Отменить турнир</button>
+      <p class="hint" style="text-align:center;margin-top:18px" id="verLbl"></p>
     </div>
   </section>
 
@@ -440,6 +442,18 @@ const defaults = () => ({
 });
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function fmtDate(iso) { try { return new Date(iso + "T00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } }
+const APP_V = "2026.12.09-6";
+// Telegram и GitHub Pages кэшируют страницу: проверяем свежую версию и перезагружаемся, если она новее
+(function checkUpdate() {
+  if (location.protocol === "file:") return;
+  fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()).then(t => {
+    const m = t.match(/const APP_V = "([^"]+)"/);
+    if (m && m[1] !== APP_V && !sessionStorage.getItem("upd-" + m[1])) {
+      sessionStorage.setItem("upd-" + m[1], "1");
+      location.replace(location.pathname + "?v=" + encodeURIComponent(m[1]) + location.hash);
+    }
+  }).catch(() => {});
+})();
 let S = load();
 if (!S.foraV2) { S.overrides = {}; S.foraV2 = true; }  // старые ручные форы считались по другому правилу
 if (S.tour && !S.meta.created) S.meta.created = true;
@@ -769,6 +783,7 @@ document.getElementById("dropTourBtn").onclick = () => confirmBox("Отмени�
   S.meta.created = false; S.pays = []; S.seating = []; editing = false; draft = null; save(); renderHome();
 });
 function renderHome() {
+  document.getElementById("verLbl").textContent = document.getElementById("verLbl2").textContent = "версия " + APP_V;
   const showForm = !created() || editing;
   document.getElementById("homeForm").classList.toggle("hidden", !showForm);
   document.getElementById("homeCur").classList.toggle("hidden", showForm);
