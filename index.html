@@ -87,7 +87,27 @@
   .hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
   .warn { color: var(--gold); font-size: 14px; margin-top: 8px; }
 
-  /* рассадка */
+  /* расстановка */
+  .seat .outb { background: transparent; border: 1px solid rgba(224,100,76,.45); color: var(--red); font-size: 12px; padding: 4px 9px; border-radius: 999px; font-weight: 600; }
+  .banner { border-radius: var(--r); padding: 12px 14px; margin: 10px 0; font-weight: 600; background: rgba(224,180,76,.14); border: 1px solid rgba(224,180,76,.4); color: var(--gold); }
+  .banner.final { background: rgba(224,100,76,.14); border-color: rgba(224,100,76,.45); color: #f2a28f; }
+  /* пьедестал */
+  .podium { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: end; gap: 8px; margin: 18px 0 10px; }
+  .pod { text-align: center; }
+  .pod .who { font-weight: 700; margin-bottom: 6px; overflow-wrap: anywhere; }
+  .pod .medal { font-size: 30px; }
+  .pod .step { border-radius: 12px 12px 4px 4px; display: grid; place-items: center; font-size: 26px; font-weight: 800; color: #2a1e05; }
+  .pod.p1 .step { height: 120px; background: linear-gradient(#f3d27a, #e0b44c); }
+  .pod.p2 .step { height: 86px; background: linear-gradient(#e6e6e6, #b9b9b9); }
+  .pod.p3 .step { height: 64px; background: linear-gradient(#e7b083, #c47f4c); }
+  .places .pl { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  .places .pl:last-child { border-bottom: 0; }
+  .places .pl .pn { width: 34px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--gold); }
+  .places .pl .name { flex: 1; }
+  .places .pl.alive .pn { color: var(--muted); font-weight: 600; }
+  .pick { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin-bottom: 6px; background: rgba(0,0,0,.2); }
+  .pick .pn { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--muted); font-weight: 800; flex: none; }
+  .pick.on .pn { background: var(--gold); border-color: var(--gold); color: #2a1e05; }
   .table { margin-bottom: 12px; }
   .table-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
   .table-h b { font-size: 17px; }
@@ -116,7 +136,7 @@
     padding: 6px 8px calc(6px + var(--safe-b));
   }
   nav .in { display: flex; width: 100%; max-width: 560px; }
-  nav button { flex: 1; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav button { flex: 1; min-width: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   nav button .i { font-size: 20px; }
   nav button.on { color: var(--gold); }
   nav button .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); display: none; }
@@ -124,7 +144,7 @@
 
   /* нижний лист */
   .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; z-index: 10; }
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--felt-2); border-radius: 18px 18px 0 0; padding: 16px 16px calc(20px + var(--safe-b)); z-index: 11; display: none; max-width: 560px; margin: 0 auto; border-top: 1px solid var(--line); }
+  .sheet { max-height: 88vh; overflow-y: auto; position: fixed; left: 0; right: 0; bottom: 0; background: var(--felt-2); border-radius: 18px 18px 0 0; padding: 16px 16px calc(20px + var(--safe-b)); z-index: 11; display: none; max-width: 560px; margin: 0 auto; border-top: 1px solid var(--line); }
   .sheet.open, .sheet-bg.open { display: block; }
   .sheet h3 { margin: 0 0 4px; font-size: 17px; }
   .numgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; }
@@ -165,6 +185,7 @@
   <section id="tab-game" class="hidden">
     <h1>Партия <span id="gameNoH"></span></h1>
     <p class="sub" id="gameSub"></p>
+    <div id="tourBanner" class="banner hidden"></div>
 
     <div class="card">
       <div class="row" style="justify-content: space-between">
@@ -184,8 +205,8 @@
     <button class="primary wide" id="drawBtn" style="margin-top:14px">🎲 Жеребьёвка</button>
 
     <div id="seatingBox" class="hidden">
-      <h2>Кто после кого бьёт</h2>
-      <p class="hint" style="margin-top:-4px">Очередь идёт по кругу. Фора — разница групп; нажмите на неё, чтобы поправить.</p>
+      <h2>Расстановка — кто после кого бьёт</h2>
+      <p class="hint" style="margin-top:-4px">Очередь идёт по кругу. Фора — разница групп; нажмите на неё, чтобы поправить. «Вылетел» — игрок выбывает из турнира.</p>
       <div id="seating"></div>
       <div class="btns" style="margin-top:8px">
         <button class="ghost" id="reshuffleBtn">🔀 Перетасовать</button>
@@ -217,10 +238,31 @@
       </div>
       <div id="afterBtns" class="hidden">
         <button class="primary wide" id="nextDrawBtn">🔀 Новая партия — новая жеребьёвка</button>
-        <button class="ghost wide" id="sameBtn" style="margin-top:8px">🔁 Та же рассадка</button>
+        <button class="ghost wide" id="sameBtn" style="margin-top:8px">🔁 Та же расстановка</button>
       </div>
-      <h2>Рассадка</h2>
+      <div id="timerBanner" class="banner hidden"></div>
+      <h2>Расстановка</h2>
       <div id="seatingMini"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════ ИТОГИ ═══════════ -->
+  <section id="tab-results" class="hidden">
+    <h1>Итоги турнира</h1>
+    <div id="resEmpty" class="empty"><div class="big">🏆</div>Турнир начнётся с первой партии.<br>Здесь появятся места выбывших и пьедестал.</div>
+    <div id="resLive" class="hidden">
+      <p class="sub" id="resSub"></p>
+      <div id="podium"></div>
+      <h2 id="placesH">Места</h2>
+      <div class="card places" id="places"></div>
+      <div id="resRunBtns" style="margin-top:12px">
+        <button class="ghost wide" id="undoOutBtn">↩️ Вернуть последнего выбывшего</button>
+        <button class="danger wide" id="endTourBtn" style="margin-top:8px">🏁 Завершить турнир и расставить места</button>
+      </div>
+      <div id="resDoneBtns" class="hidden" style="margin-top:12px">
+        <button class="primary wide" id="shareResBtn">📤 Итоги в чат</button>
+        <button class="ghost wide" id="newTourBtn" style="margin-top:8px">🆕 Новый турнир</button>
+      </div>
     </div>
   </section>
 </main>
@@ -229,6 +271,7 @@
   <button data-tab="players" class="on"><span class="i">👥</span>Игроки</button>
   <button data-tab="game"><span class="i">🎱</span>Партия</button>
   <button data-tab="timer" id="navTimer"><span class="i">⏱</span><span>Таймер</span><span class="dot"></span></button>
+  <button data-tab="results"><span class="i">🏆</span>Итоги</button>
 </div></nav>
 
 <div class="sheet-bg" id="sheetBg"></div>
@@ -257,6 +300,7 @@ const defaults = () => ({
   history: {},         // "a|b" -> сколько раз a бил перед b
   gameNo: 0,
   timer: null,         // {endsAt, pausedLeft, total, done, warned:[]}
+  tour: null,          // {players:[id], out:[{id, place, game, table, index}], done}
 });
 let S = load();
 function load() {
@@ -275,6 +319,10 @@ const byId = (id) => S.roster.find(p => p.id === id);
 const nameOf = (id) => (byId(id) || {}).name || "?";
 const groupOf = (id) => (byId(id) || {}).group || null;
 const active = () => S.roster.filter(p => p.on);
+const tourOn = () => !!(S.tour && !S.tour.done);
+const outIds = () => new Set(S.tour ? S.tour.out.map(o => o.id) : []);
+// кто сейчас в игре: участники турнира без выбывших, а до старта — отмеченные галочкой
+const aliveIds = () => tourOn() ? S.tour.players.filter(id => !outIds().has(id)) : active().map(p => p.id);
 const pk = (a, b) => a + "|" + b;
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -319,7 +367,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => { haptic(
 function showTab(t) {
   tab = t;
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
-  ["players", "game", "timer"].forEach(x => document.getElementById("tab-" + x).classList.toggle("hidden", x !== t));
+  ["players", "game", "timer", "results"].forEach(x => document.getElementById("tab-" + x).classList.toggle("hidden", x !== t));
   renderAll(); window.scrollTo(0, 0);
 }
 
@@ -354,7 +402,9 @@ function renderPlayers() {
   const list = document.getElementById("plist");
   const sorted = S.roster.slice().sort((a, b) => (b.on - a.on) || ((a.group || 9) - (b.group || 9)) || a.name.localeCompare(b.name, "ru"));
   const n = active().length, noGroup = active().filter(p => !p.group).length;
-  document.getElementById("countH").textContent = `Состав — играют ${n} из ${S.roster.length}` + (noGroup ? ` · без группы: ${noGroup}` : "");
+  document.getElementById("countH").textContent = tourOn()
+    ? `Идёт турнир: в игре ${aliveIds().length} из ${S.tour.players.length}`
+    : `Состав — играют ${n} из ${S.roster.length}` + (noGroup ? ` · без группы: ${noGroup}` : "");
   if (!S.roster.length) { list.innerHTML = `<div class="empty"><div class="big">🎱</div>Добавьте игроков выше<br>или вставьте список целиком.</div>`; return; }
   list.innerHTML = sorted.map(p => `
     <div class="p ${p.on ? "" : "out"}" data-id="${p.id}">
@@ -397,14 +447,16 @@ document.getElementById("bulkBtn").onclick = () => {
 
 /* ───────────── партия ───────────── */
 const MINUTES = [15, 20, 30, 40, 60, 0];
-function maxTables() { return Math.max(1, Math.floor(active().length / MIN_AT_TABLE)); }
+function maxTables() { return Math.max(1, Math.floor(aliveIds().length / MIN_AT_TABLE)); }
 document.getElementById("tMinus").onclick = () => { S.tables = Math.max(1, S.tables - 1); haptic("tap"); save(); renderGame(); };
-document.getElementById("tPlus").onclick = () => { S.tables = Math.min(Math.max(1, active().length), S.tables + 1); haptic("tap"); save(); renderGame(); };
+document.getElementById("tPlus").onclick = () => { S.tables = Math.min(maxTables(), S.tables + 1); haptic("tap"); save(); renderGame(); };
 function doDraw() {
-  const ids = active().map(p => p.id);
-  if (ids.length < MIN_AT_TABLE) { toast(`Нужно минимум ${MIN_AT_TABLE} игрока`); haptic("error"); showTab("players"); return; }
-  const noGroup = active().filter(p => !p.group);
-  if (noGroup.length) { toast(`Нет группы: ${noGroup.map(p => p.name).join(", ")}`); haptic("error"); showTab("players"); return; }
+  const ids = aliveIds();
+  const need = tourOn() ? 2 : MIN_AT_TABLE;  // финал играют вдвоём
+  if (ids.length < need) { toast(`Нужно минимум ${need} игрока`); haptic("error"); if (!tourOn()) showTab("players"); return; }
+  const noGroup = ids.filter(id => !groupOf(id));
+  if (noGroup.length) { toast(`Нет группы: ${noGroup.map(nameOf).join(", ")}`); haptic("error"); showTab("players"); return; }
+  S.tables = Math.min(S.tables, maxTables());
   S.seating = draw(ids, S.tables); haptic("success"); save(); renderGame();
 }
 document.getElementById("drawBtn").onclick = doDraw;
@@ -412,22 +464,36 @@ document.getElementById("reshuffleBtn").onclick = doDraw;
 document.getElementById("startBtn").onclick = startGame;
 document.getElementById("shareBtn").onclick = share;
 
+function isFinal() { return tourOn() && aliveIds().length === 2; }
 function seatingHTML(compact) {
+  const canOut = tourOn();
   return S.seating.map((order, ti) => `
     <div class="card table">
-      <div class="table-h"><b>Стол ${ti + 1}</b><span class="hint" style="margin:0">${order.length} чел.</span></div>
+      <div class="table-h"><b>${isFinal() ? "🏆 Финал" : "Стол " + (ti + 1)}</b><span class="hint" style="margin:0">${order.length} чел.</span></div>
       ${order.map((id, i) => {
         const nxt = order[(i + 1) % order.length]; const [v, manual] = foraOf(id, nxt);
         const cls = v > 0 ? "give" : v < 0 ? "get" : "zero";
-        return `<div class="seat"><span class="n">${i + 1}</span><span class="ball sm" data-g="${groupOf(id) || ""}">${groupOf(id) || "?"}</span><span class="name">${esc(nameOf(id))}</span></div>
+        return `<div class="seat"><span class="n">${i + 1}</span><span class="ball sm" data-g="${groupOf(id) || ""}">${groupOf(id) || "?"}</span><span class="name">${esc(nameOf(id))}</span>${canOut ? `<button class="outb" data-out="${id}">вылетел</button>` : ""}</div>
           ${order.length > 1 ? `<div class="link"><button class="fora ${cls} ${manual ? "manual" : ""}" data-a="${id}" data-b="${nxt}" ${compact ? "disabled style='opacity:1'" : ""}>${foraText(v)} ➜ ${esc(nameOf(nxt))}</button></div>` : ""}`;
       }).join("")}
-      ${order.length < MIN_AT_TABLE ? `<div class="warn">⚠️ Меньше ${MIN_AT_TABLE} игроков за столом</div>` : ""}
+      ${order.length < MIN_AT_TABLE && !isFinal() ? `<div class="warn">⚠️ ${order.length < 2 ? "Игрок остался один — сделайте новую жеребьёвку" : `Меньше ${MIN_AT_TABLE} игроков за столом`}</div>` : ""}
     </div>`).join("");
 }
+function bindOut(root) { root.querySelectorAll(".outb").forEach(b => b.onclick = () => askOut(b.dataset.out)); }
+function tourBannerText() {
+  if (!tourOn()) return "";
+  const n = aliveIds().length;
+  if (n === 2) return `🏆 Финал: ${aliveIds().map(nameOf).join(" — ")}`;
+  return `Турнир идёт · в игре ${n} из ${S.tour.players.length} · выбыло ${S.tour.out.length}`;
+}
+function setBanner(id) {
+  const el = document.getElementById(id), t = tourBannerText();
+  el.classList.toggle("hidden", !t); el.classList.toggle("final", isFinal()); el.textContent = t;
+}
 function renderGame() {
-  const n = active().length;
-  S.tables = Math.min(S.tables, Math.max(1, n));
+  setBanner("tourBanner");
+  const n = aliveIds().length;
+  S.tables = Math.min(S.tables, maxTables());
   document.getElementById("tablesV").textContent = S.tables;
   const sizes = tableSizes(Math.max(n, 1), S.tables);
   document.getElementById("sizesHint").textContent = n ? `по ${sizes.join(" / ")} чел. · максимум ${maxTables()}` : "нет игроков";
@@ -439,8 +505,8 @@ function renderGame() {
   document.getElementById("gameNoH").textContent = "№" + (S.gameNo + 1);
   document.getElementById("gameSub").textContent = `${n} игроков · ${S.minutes ? S.minutes + " мин" : "без таймера"}`;
 
-  // если состав поменялся — старая рассадка недействительна
-  const seated = S.seating.flat(); const ids = new Set(active().map(p => p.id));
+  // если состав поменялся — старая расстановка недействительна
+  const seated = S.seating.flat(); const ids = new Set(aliveIds());
   const valid = seated.length && seated.length === ids.size && seated.every(id => ids.has(id));
   document.getElementById("seatingBox").classList.toggle("hidden", !valid);
   document.getElementById("drawBtn").textContent = valid ? "🎲 Новая жеребьёвка" : "🎲 Жеребьёвка";
@@ -449,6 +515,7 @@ function renderGame() {
     const box = document.getElementById("seating");
     box.innerHTML = seatingHTML(false);
     box.querySelectorAll(".fora").forEach(b => b.onclick = () => openForaSheet(b.dataset.a, b.dataset.b));
+    bindOut(box);
     const running = S.timer && !S.timer.done;
     document.getElementById("startBtn").textContent = running ? "⏱ К таймеру" : "▶️ Старт партии";
   }
@@ -468,7 +535,7 @@ function openForaSheet(a, b) {
   });
 }
 function shareText() {
-  let t = `🎱 Колхоз · партия №${S.gameNo || 1}` + (S.minutes ? ` · ${S.minutes} мин` : "") + "\n";
+  let t = `🎱 Колхоз · ${isFinal() ? "ФИНАЛ" : "партия №" + (S.gameNo || 1)}` + (S.minutes ? ` · ${S.minutes} мин` : "") + "\nРасстановка:\n";
   S.seating.forEach((order, ti) => {
     t += `\nСтол ${ti + 1}:\n`;
     order.forEach((id, i) => {
@@ -478,8 +545,8 @@ function shareText() {
   });
   return t.trim();
 }
-function share() {
-  const text = shareText();
+function share(text) {
+  text = typeof text === "string" ? text : shareText();
   if (tg && tg.openTelegramLink) {
     tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent("🎱") + "&text=" + encodeURIComponent(text));
   } else if (navigator.share) {
@@ -489,9 +556,110 @@ function share() {
   }
 }
 
+/* ───────────── выбывание и места ───────────── */
+function askOut(id) {
+  const n = aliveIds().length;
+  confirmBox(`${nameOf(id)} вылетает — ${n} место?`, () => eliminate(id));
+}
+function eliminate(id) {
+  const n = aliveIds().length;
+  let table = -1, index = -1;
+  S.seating.forEach((order, ti) => { const i = order.indexOf(id); if (i >= 0) { table = ti; index = i; } });
+  // убираем из очереди: тот, кто бил перед ним, теперь бьёт следующему — фора пересчитается сама
+  if (table >= 0) S.seating[table].splice(index, 1);
+  S.seating = S.seating.filter(o => o.length);
+  S.tour.out.push({ id, place: n, game: S.gameNo, table, index });
+  haptic("warning");
+  const left = aliveIds();
+  if (left.length === 1) {
+    S.tour.out.push({ id: left[0], place: 1, game: S.gameNo, table: -1, index: -1 });
+    finishTour();
+    return;
+  }
+  if (left.length === 2) {
+    toast(`🏆 Финал: ${left.map(nameOf).join(" — ")}`);
+    if (!(S.timer && !S.timer.done)) S.seating = [left.slice()];  // между партиями сразу ставим финал
+  } else toast(`${nameOf(id)} — ${n} место`);
+  save(); renderAll();
+}
+function finishTour() {
+  S.tour.done = true;
+  if (S.timer && !S.timer.done) { S.timer.done = true; S.timer.endsAt = null; S.timer.pausedLeft = null; }
+  S.timer = null; S.seating = [];
+  save(); haptic("success"); beep(2); showTab("results");
+}
+document.getElementById("undoOutBtn").onclick = () => {
+  if (!tourOn() || !S.tour.out.length) return;
+  const o = S.tour.out[S.tour.out.length - 1];
+  confirmBox(`Вернуть ${nameOf(o.id)} в турнир?`, () => {
+    S.tour.out.pop();
+    // возвращаем на прежнее место в очереди, если тот стол ещё есть
+    if (o.table >= 0 && S.seating[o.table]) S.seating[o.table].splice(Math.min(o.index, S.seating[o.table].length), 0, o.id);
+    else if (S.seating.length) S.seating[0].push(o.id);
+    save(); renderAll();
+  });
+};
+document.getElementById("endTourBtn").onclick = () => {
+  const left = aliveIds(), picked = [];
+  const draw_ = (el) => {
+    el.querySelector("#pickList").innerHTML = left.map(id => {
+      const k = picked.indexOf(id);
+      return `<button class="pick ${k >= 0 ? "on" : ""}" data-id="${id}"><span class="pn">${k >= 0 ? k + 1 : ""}</span><span class="grow">${esc(nameOf(id))}</span></button>`;
+    }).join("");
+    el.querySelectorAll(".pick").forEach(b => b.onclick = () => {
+      const k = picked.indexOf(b.dataset.id); if (k >= 0) picked.splice(k, 1); else picked.push(b.dataset.id);
+      haptic("tap"); draw_(el);
+    });
+    el.querySelector("#pickOk").disabled = picked.length !== left.length;
+  };
+  sheet(`<h3>Завершить турнир</h3><p class="sub">Нажимайте оставшихся игроков по порядку мест: первым — победителя. Выбывшие уже на своих местах.</p>
+    <div id="pickList"></div>
+    <button class="primary wide" id="pickOk" disabled>🏆 Сохранить места</button>`, el => {
+    draw_(el);
+    el.querySelector("#pickOk").onclick = () => {
+      picked.forEach((id, i) => S.tour.out.push({ id, place: i + 1, game: S.gameNo, table: -1, index: -1 }));
+      closeSheet(); finishTour();
+    };
+  });
+};
+document.getElementById("newTourBtn").onclick = () => confirmBox("Начать новый турнир? Итоги этого исчезнут.", () => {
+  S.tour = null; S.seating = []; S.timer = null; S.gameNo = 0; save(); showTab("game");
+});
+function placesSorted() { return S.tour.out.slice().sort((a, b) => a.place - b.place); }
+const MEDAL = { 1: "🥇", 2: "🥈", 3: "🥉" };
+function resultsText() {
+  let t = `🏆 Колхоз — итоги турнира\n${S.tour.players.length} игроков, партий: ${S.gameNo}\n\n`;
+  for (const o of placesSorted()) t += `${MEDAL[o.place] || o.place + "."} ${nameOf(o.id)}\n`;
+  return t.trim();
+}
+document.getElementById("shareResBtn").onclick = () => share(resultsText());
+function renderResults() {
+  const T = S.tour;
+  document.getElementById("resEmpty").classList.toggle("hidden", !!T);
+  document.getElementById("resLive").classList.toggle("hidden", !T);
+  if (!T) return;
+  const done = T.done, alive = aliveIds();
+  document.getElementById("resSub").textContent = done
+    ? `Турнир завершён · ${T.players.length} игроков · партий: ${S.gameNo}`
+    : `Идёт турнир · в игре ${alive.length} из ${T.players.length}`;
+  const by = (pl) => (T.out.find(o => o.place === pl) || {}).id;
+  document.getElementById("podium").innerHTML = done ? `<div class="podium">${[2, 1, 3].map(pl => by(pl) ? `
+    <div class="pod p${pl}"><div class="medal">${MEDAL[pl]}</div><div class="who">${esc(nameOf(by(pl)))}</div><div class="step">${pl}</div></div>` : "<div></div>").join("")}</div>` : "";
+  const rows = (done ? [] : alive.map(id => `<div class="pl alive"><span class="pn">—</span><span class="name">${esc(nameOf(id))}</span><span class="hint" style="margin:0">в игре</span></div>`))
+    .concat(placesSorted().map(o => `<div class="pl"><span class="pn">${MEDAL[o.place] || o.place}</span><span class="name">${esc(nameOf(o.id))}</span><span class="hint" style="margin:0">${o.place === 1 ? "победитель" : "партия " + o.game}</span></div>`));
+  document.getElementById("places").innerHTML = rows.join("") || `<div class="hint">Пока никто не выбыл</div>`;
+  document.getElementById("resRunBtns").classList.toggle("hidden", done);
+  document.getElementById("resDoneBtns").classList.toggle("hidden", !done);
+  document.getElementById("undoOutBtn").disabled = !T.out.length;
+}
+
 /* ───────────── таймер ───────────── */
 function startGame() {
   if (S.timer && !S.timer.done) { showTab("timer"); return; }
+  if (!tourOn()) {  // первая партия — фиксируем участников турнира
+    S.tour = { players: S.seating.flat(), out: [], done: false };
+    S.gameNo = 0;
+  }
   S.gameNo += 1;
   for (const [a, b] of pairsOf(S.seating)) S.history[pk(a, b)] = (S.history[pk(a, b)] || 0) + 1;
   const total = S.minutes * 60;
@@ -551,7 +719,9 @@ function renderTimer() {
   document.getElementById("plusBtn").disabled = !T.total;
   document.getElementById("stopBtn").textContent = T.total ? "⏹ Стоп" : "🏁 Конец";
   const mini = document.getElementById("seatingMini");
-  if (mini.dataset.v !== JSON.stringify([S.seating, S.overrides, S.gameNo])) { mini.innerHTML = seatingHTML(true); mini.dataset.v = JSON.stringify([S.seating, S.overrides, S.gameNo]); }
+  setBanner("timerBanner");
+  const sig = JSON.stringify([S.seating, S.overrides, S.gameNo, S.tour && S.tour.out.length]);
+  if (mini.dataset.v !== sig) { mini.innerHTML = seatingHTML(true); bindOut(mini); mini.dataset.v = sig; }
 }
 setInterval(tick, 250);
 document.addEventListener("visibilitychange", tick);
@@ -584,7 +754,7 @@ function confirmBox(text, ok) {
 let toastT;
 function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200); }
 
-function renderAll() { if (tab === "players") renderPlayers(); if (tab === "game") renderGame(); if (tab === "timer") renderTimer(); }
+function renderAll() { if (tab === "players") renderPlayers(); if (tab === "game") renderGame(); if (tab === "timer") renderTimer(); if (tab === "results") renderResults(); }
 if (S.timer && !S.timer.done) showTab("timer"); else showTab(S.roster.length ? "game" : "players");
 </script>
 </body>
