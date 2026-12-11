@@ -568,7 +568,7 @@ const defaults = () => ({
 });
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function fmtDate(iso) { try { return new Date(iso + "T00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } }
-const APP_V = "2026.12.09-16";
+const APP_V = "2026.12.11-1";
 // Telegram и GitHub Pages кэшируют страницу: проверяем свежую версию и перезагружаемся, если она новее
 (function checkUpdate() {
   if (location.protocol === "file:") return;
@@ -1045,7 +1045,7 @@ function renderGame() {
   w.textContent = `⚠️ За некоторыми столами меньше ${MIN_AT_TABLE} игроков`;
   document.getElementById("minChips").innerHTML = MINUTES.map(m => `<button class="chip ${S.minutes === m ? "on" : ""}" data-m="${m}">${m ? m : "без таймера"}</button>`).join("");
   document.querySelectorAll("#minChips .chip").forEach(c => c.onclick = () => { S.minutes = +c.dataset.m; haptic("tap"); save(); renderGame(); });
-  document.getElementById("gameNoH").textContent = "№" + (S.gameNo + 1);
+  document.getElementById("gameNoH").textContent = "№" + (S.gameNo + (S.timer && !S.timer.done ? 0 : 1));  // идёт партия — её номер, иначе следующей
   document.getElementById("gameSub").textContent = `${n} игроков · ${S.minutes ? S.minutes + " мин" : "без таймера"}`;
 
   // если состав поменялся — старая расстановка недействительна
